@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+
+# Release builds and archives
+dist/
+*.zip
+*.exe
+*.msi
+
+# User data (database, settings, VNDB token)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+vndb_token.dat
+settings.json
+portable.txt
+
+# Secrets
+.env
+*.pfx
+*.snk
+secrets*.json
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
