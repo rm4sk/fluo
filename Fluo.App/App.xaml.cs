@@ -59,7 +59,7 @@ public partial class App : Application
 
         var settings = new SettingsService();
         settings.Load();
-        ThemeManager.Apply(settings.Current.Theme);
+        ThemeManager.Apply(settings.Current.Theme, settings.Current.ThemeAccent, settings.Current.ThemeAccent2);
 
         var db = new Database(AppPaths.DatabaseFile);
         try { db.Initialize(); }

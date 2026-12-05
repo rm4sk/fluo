@@ -40,7 +40,9 @@ src/
   Fluo.Upscaler/        — процесс масштабирования (захват, D3D11-конвейер эффектов, курсор, окно вывода)
   docs/                 — инструкция, протокол IPC, лицензии
   installer/Fluo.iss    — установщик Inno Setup
+  installer/FluoUpdate.iss — маленький установщик-обновление (только изменённые файлы)
   build.ps1             — сборка дистрибутива
+  make-patch.ps1        — сборка обновления относительно прошлой версии
 ```
 
 ## Сборка
@@ -51,7 +53,16 @@ src/
 powershell -ExecutionPolicy Bypass -File src\build.ps1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ```
 
-Результат в `dist/`: папка `Fluo` (готовая программа), `Fluo-1.0.0-portable.zip`, `Fluo-1.0.0-Setup.exe`.
+Результат в `dist/`: папка `Fluo` (готовая программа), `Fluo-<версия>-portable.zip`, `Fluo-<версия>-Setup.exe`.
+
+Обновление «только изменённые файлы» (после `build.ps1`; нужен `Fluo-<прошлая>-portable.zip` в `dist/`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File src\make-patch.ps1 -Version 1.2.0 -BaseVersion 1.1.1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+```
+
+Получаются `Fluo-<версия>-update-portable.zip` (распаковать поверх portable-папки) и `Fluo-<версия>-Update.exe`
+(ставится поверх установленной программы; данные пользователя не затрагиваются).
 
 ## Хранение данных
 

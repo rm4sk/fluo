@@ -150,7 +150,7 @@
                     <ItemsControl ItemsSource="{Binding Algorithms}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton GroupName="algo" Tag="{Binding Id}" Checked="OnAlgoChecked" Loaded="OnAlgoRadioLoaded" IsEnabled="{Binding Available}"
+                                <RadioButton GroupName="algo" Tag="{Binding Id}" Checked="OnAlgoChecked" Loaded="OnAlgoRadioLoaded" PreviewMouseLeftButtonUp="OnAlgoItemClick" IsEnabled="{Binding Available}"
                                              Focusable="False" Cursor="Hand" Margin="0,1" ToolTip="{Binding Description}">
                                     <RadioButton.Template>
                                         <ControlTemplate TargetType="RadioButton">

@@ -169,20 +169,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private static void ReloadLibraryView() => Main?.Library.Reload();
 
     // ======================= Внешний вид =======================
-    public bool IsDarkTheme { get => S.Theme != "Light"; set { if (value) SetTheme("Dark"); } }
-    public bool IsLightTheme { get => S.Theme == "Light"; set { if (value) SetTheme("Light"); } }
-
-    private void SetTheme(string theme)
-    {
-        if (S.Theme != theme)
-        {
-            S.Theme = theme;
-            SaveNow();
-        }
-        if (ThemeManager.Current != theme) ThemeManager.Apply(theme);
-        OnPropertyChanged(nameof(IsDarkTheme));
-        OnPropertyChanged(nameof(IsLightTheme));
-    }
+    // Темы и акцентные цвета — SettingsViewModel.Themes.cs
 
     public double CoverWidth
     {

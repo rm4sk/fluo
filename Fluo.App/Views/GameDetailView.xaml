@@ -288,12 +288,9 @@
 
             <Grid Margin="40,22,40,40">
                 <!-- ===== Описание ===== -->
-                <Grid Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=description}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="860"/>
-                        <ColumnDefinition Width="28"/>
-                        <ColumnDefinition Width="320"/>
-                    </Grid.ColumnDefinitions>
+                <!-- Текст по центру, «Мой отзыв» и «Notes VNDB» — сбоку -->
+                <c:CenteredSideLayout MainMaxWidth="860" SideWidth="320" Gap="28"
+                                      Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=description}">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,10">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
@@ -330,7 +327,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                    <StackPanel VerticalAlignment="Top">
                         <Border Style="{StaticResource Panel}">
                             <StackPanel>
                                 <TextBlock Text="Мой отзыв" Style="{StaticResource H3}"/>
@@ -354,7 +351,7 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </Grid>
+                </c:CenteredSideLayout>
 
                 <!-- ===== Информация ===== -->
                 <ItemsControl ItemsSource="{Binding InfoRows}" MaxWidth="980" HorizontalAlignment="Left"
@@ -592,12 +589,8 @@
                 </StackPanel>
 
                 <!-- ===== Настройки запуска ===== -->
-                <Grid Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=settings}" DataContext="{Binding Launch}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="760"/>
-                        <ColumnDefinition Width="28"/>
-                        <ColumnDefinition Width="320"/>
-                    </Grid.ColumnDefinitions>
+                <c:CenteredSideLayout MainMaxWidth="760" SideWidth="320" Gap="28"
+                                      Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=settings}" DataContext="{Binding Launch}">
                     <StackPanel>
                         <TextBlock Text="Исполняемый файл" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
                         <DockPanel>
@@ -658,7 +651,7 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top" DataContext="{Binding DataContext, ElementName=Root}">
+                    <Border Style="{StaticResource Panel}" VerticalAlignment="Top" DataContext="{Binding DataContext, ElementName=Root}">
                         <StackPanel>
                             <TextBlock Text="Оформление и папка" Style="{StaticResource H3}" Margin="0,0,0,10"/>
                             <Button Content="Переименовать игру…" Command="{Binding RenameCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
@@ -673,7 +666,7 @@
                             <Button Content="Удалить из библиотеки…" Style="{StaticResource DangerButton}" Command="{Binding RemoveCommand}" HorizontalContentAlignment="Left"/>
                         </StackPanel>
                     </Border>
-                </Grid>
+                </c:CenteredSideLayout>
 
                 <!-- ===== Upscaler ===== -->
                 <StackPanel Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=upscaler}" DataContext="{Binding Upscale}" MaxWidth="1100" HorizontalAlignment="Left">

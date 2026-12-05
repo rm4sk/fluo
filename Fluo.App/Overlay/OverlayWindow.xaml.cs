@@ -15,8 +15,8 @@ namespace Fluo.App.Overlay;
 /// <summary>
 /// Плавающий оверлей поверх игры. Не активируется (WS_EX_NOACTIVATE) — фокус и ввод остаются у игры,
 /// исключён из захвата экрана (WDA_EXCLUDEFROMCAPTURE) — не попадает на скриншоты и в масштабированное изображение.
-/// Показывается только когда игра на переднем плане; при автоскрытии исчезает полностью
-/// (без полоски и без раскрытия при наведении) и возвращается горячей клавишей «Показать/скрыть оверлей».
+/// Показывается только когда игра на переднем плане. При автоскрытии исчезает полностью (без полоски),
+/// но появляется сама, если навести курсор на её место; уход курсора за безопасную зону быстро её скрывает.
 /// </summary>
 public partial class OverlayWindow : Window
 {
@@ -39,12 +39,14 @@ public partial class OverlayWindow : Window
         _st = st;
         DataContext = st;
         st.PropertyChanged += OnStateChanged;
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
+        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) }; // часто — чтобы панель отзывчиво появлялась и скрывалась
         _timer.Tick += (_, _) => Tick();
         SourceInitialized += OnSourceInitialized;
         ModeBox.ItemsSource = UpscaleAlgorithms.ScaleModes.Select(m => new ModeItem(m.Id, m.Name)).ToList();
         UpdateTexts();
         Bar.Opacity = st.OverlayOpacity;
+        AlgoPopup.Opened += OnAlgoPopupOpened;
+        AlgoPopup.Closed += OnAlgoPopupClosed;
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -152,22 +154,33 @@ public partial class OverlayWindow : Window
             {
                 Win32.ShowWindow(_hwnd, Win32.SW_SHOWNOACTIVATE);
                 _shown = true;
-                _lastHover = DateTime.UtcNow;
                 Expand();
             }
 
-            // Автоскрытие
+            // Автоскрытие. Скрытая панель невидима, но занимает своё место: наведение на это место показывает её.
+            // Ушли с панели дальше безопасной зоны — панель быстро скрывается.
             Win32.GetCursorPos(out var cur);
             Win32.GetWindowRect(_hwnd, out var me);
-            var hot = Inflate(me, 14, 14);
-            bool hover = !_collapsed && cur.X >= hot.Left && cur.X <= hot.Right && cur.Y >= hot.Top && cur.Y <= hot.Bottom;
-            if (hover) _lastHover = DateTime.UtcNow;
-            Bar.Opacity = hover || AlgoPopup.IsOpen ? 1.0 : _st.OverlayOpacity;
+            var now = DateTime.UtcNow;
+            bool inBar = Contains(Inflate(me, 2, 2), cur);
+            bool inSafe = Contains(Inflate(me, SafeZone, SafeZone), cur) || (AlgoPopup.IsOpen && TryPopupRect(out var pr) && Contains(Inflate(pr, SafeZone, SafeZone), cur));
             var s = AppServices.Settings.Current;
-            // Скрытая панель при наведении не появляется — только горячей клавишей
-            if (!_collapsed && !_st.IsPinned && s.OverlayAutoHide && !AlgoPopup.IsOpen && !_dragging &&
-                     (DateTime.UtcNow - _lastHover).TotalSeconds > Math.Max(1, s.OverlayAutoHideSeconds))
-                Collapse();
+            if (_collapsed)
+            {
+                if (inBar) Expand(byHover: true);
+            }
+            else
+            {
+                if (inSafe) _lastHover = now;
+                if (inBar) _hoveredSinceShow = true;
+                if (!_st.IsPinned && s.OverlayAutoHide && !AlgoPopup.IsOpen && !_dragging)
+                {
+                    // Пока панель ещё не трогали — видна заданное время; после наведения скрывается почти сразу
+                    double delay = _hoveredSinceShow ? HideDelaySeconds : Math.Max(1, s.OverlayAutoHideSeconds);
+                    if ((now - _lastHover).TotalSeconds > delay) Collapse();
+                }
+            }
+            Bar.Opacity = inSafe || AlgoPopup.IsOpen ? 1.0 : _st.OverlayOpacity;
 
             if (!_dragging) Reposition();
             if ((DateTime.UtcNow - _lastTopmost).TotalMilliseconds > 1000)
@@ -183,24 +196,44 @@ public partial class OverlayWindow : Window
     private static Win32.RECT Inflate(Win32.RECT r, int dx, int dy) =>
         new() { Left = r.Left - dx, Top = r.Top - dy, Right = r.Right + dx, Bottom = r.Bottom + dy };
 
+    private static bool Contains(Win32.RECT r, int x, int y) => x >= r.Left && x <= r.Right && y >= r.Top && y <= r.Bottom;
+    private static bool Contains(Win32.RECT r, Win32.POINT p) => Contains(r, p.X, p.Y);
+
+    /// <summary>Безопасная зона вокруг панели (px): в ней панель не скрывается.</summary>
+    private const int SafeZone = 24;
+    /// <summary>Задержка скрытия после ухода курсора за безопасную зону.</summary>
+    private const double HideDelaySeconds = 0.35;
+    private bool _hoveredSinceShow;
+
+    private bool TryPopupRect(out Win32.RECT r)
+    {
+        r = default;
+        if (!AlgoPopup.IsOpen || AlgoPopup.Child == null) return false;
+        if (PresentationSource.FromVisual(AlgoPopup.Child) is not HwndSource src || src.Handle == IntPtr.Zero) return false;
+        return Win32.GetWindowRect(src.Handle, out r);
+    }
+
     private void Collapse()
     {
         if (_collapsed) return;
         _collapsed = true;
         AlgoPopup.IsOpen = false;
-        Bar.Visibility = Visibility.Collapsed;
+        // Hidden (а не Collapsed): окно сохраняет размер — по этому месту панель и появляется при наведении.
+        // Прозрачные пиксели окна пропускают клики в игру.
+        Bar.Visibility = Visibility.Hidden;
         PushExclusionRect();
     }
 
     /// <summary>Панель скрыта автоскрытием (окно оверлея есть, но ничего не показывает).</summary>
     public bool IsAutoHidden => _collapsed && _shown;
 
-    private void Expand()
+    private void Expand(bool byHover = false)
     {
+        _hoveredSinceShow = byHover;
+        _lastHover = DateTime.UtcNow;
         if (!_collapsed) return;
         _collapsed = false;
         Bar.Visibility = Visibility.Visible;
-        _lastHover = DateTime.UtcNow;
     }
 
     /// <summary>Опорная область: монитор при масштабировании, иначе клиентская область окна игры.</summary>
@@ -242,16 +275,77 @@ public partial class OverlayWindow : Window
     public void PushExclusionRect(bool clear = false)
     {
         if (!(_st.IsUpscaling || _st.IsUpscaleStarting)) return;
-        Win32.RECT r = default;
-        // Скрытая панель не освобождает курсор — вся область изображения остаётся у игры
-        if (!clear && _shown && !_collapsed && _hwnd != IntPtr.Zero)
+        Win32.RECT r = default, p = default;
+        if (!clear && _shown && _hwnd != IntPtr.Zero)
         {
+            // Место панели освобождает курсор и когда она скрыта — так её можно вызвать наведением.
+            // У раскрытой панели — вместе с безопасной зоной, чтобы курсор не «прилипал» обратно к игре.
             Win32.GetWindowRect(_hwnd, out var me);
-            r = Inflate(me, 6, 6);
+            r = _collapsed ? me : Inflate(me, SafeZone, SafeZone);
+            if (TryPopupRect(out var pr)) p = Inflate(pr, SafeZone, SafeZone);
         }
-        if (r.Left == _lastExclusion.Left && r.Top == _lastExclusion.Top && r.Right == _lastExclusion.Right && r.Bottom == _lastExclusion.Bottom) return;
+        if (Same(r, _lastExclusion) && Same(p, _lastPopupExclusion)) return;
         _lastExclusion = r;
-        AppServices.Upscaler.SetExclusionRects(r.Width > 0 ? new[] { (r.Left, r.Top, r.Width, r.Height) } : Array.Empty<(int, int, int, int)>());
+        _lastPopupExclusion = p;
+        var list = new List<(int, int, int, int)>();
+        if (r.Width > 0) list.Add((r.Left, r.Top, r.Width, r.Height));
+        if (p.Width > 0) list.Add((p.Left, p.Top, p.Width, p.Height));
+        AppServices.Upscaler.SetExclusionRects(list.ToArray());
+    }
+
+    private Win32.RECT _lastPopupExclusion;
+    private static bool Same(Win32.RECT a, Win32.RECT b) => a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
+
+    // ---------- Закрытие меню алгоритма кликом вне него ----------
+    // Оверлей не активируется (фокус остаётся у игры), поэтому штатный StaysOpen="False" не видит кликов в игре.
+    // Пока меню открыто, глобальный хук мыши закрывает его при нажатии вне меню и панели.
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc fn, IntPtr hMod, uint threadId);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr h);
+    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+    private const int WH_MOUSE_LL = 14;
+    private IntPtr _mouseHook;
+    private LowLevelMouseProc? _mouseProc; // держим ссылку, чтобы делегат не собрал GC
+
+    private void OnAlgoPopupOpened(object? sender, EventArgs e)
+    {
+        if (_mouseHook != IntPtr.Zero) return;
+        _mouseProc = MouseHookProc;
+        _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, GetModuleHandle(null), 0);
+        PushExclusionRect();
+    }
+
+    private void OnAlgoPopupClosed(object? sender, EventArgs e)
+    {
+        if (_mouseHook != IntPtr.Zero) { UnhookWindowsHookEx(_mouseHook); _mouseHook = IntPtr.Zero; }
+        PushExclusionRect();
+    }
+
+    private IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0)
+        {
+            int msg = wParam.ToInt32();
+            if (msg is 0x0201 or 0x0204 or 0x0207) // WM_LBUTTONDOWN / WM_RBUTTONDOWN / WM_MBUTTONDOWN
+            {
+                var pt = new Win32.POINT { X = Marshal.ReadInt32(lParam, 0), Y = Marshal.ReadInt32(lParam, 4) };
+                try
+                {
+                    bool inside = (Win32.GetWindowRect(_hwnd, out var me) && Contains(me, pt)) || (TryPopupRect(out var pr) && Contains(pr, pt));
+                    if (!inside) Dispatcher.BeginInvoke(() => AlgoPopup.IsOpen = false);
+                }
+                catch { }
+            }
+        }
+        return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+    }
+
+    /// <summary>Клик по алгоритму (в том числе по уже выбранному) применяет его и закрывает меню.</summary>
+    private void OnAlgoItemClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is RadioButton { IsEnabled: true })
+            Dispatcher.BeginInvoke(() => AlgoPopup.IsOpen = false, DispatcherPriority.Input);
     }
 
     private void OnGripDown(object sender, MouseButtonEventArgs e)
@@ -328,6 +422,7 @@ public partial class OverlayWindow : Window
     {
         _closing = true;
         _timer.Stop();
+        OnAlgoPopupClosed(null, EventArgs.Empty);
         _st.PropertyChanged -= OnStateChanged;
         try { Close(); } catch { }
     }

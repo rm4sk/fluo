@@ -1,4 +1,4 @@
-<UserControl x:Class="Fluo.App.Views.SettingsSections.GeneralSections"
+﻿<UserControl x:Class="Fluo.App.Views.SettingsSections.GeneralSections"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:Fluo.App.Controls"
@@ -89,46 +89,112 @@
             <Border Style="{StaticResource SetCard}">
                 <StackPanel>
                     <TextBlock Text="ТЕМА" Style="{StaticResource CardLabel}"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,2,0,14">
-                        <RadioButton Style="{StaticResource ThemeCard}" GroupName="theme" Tag="Тёмная" AutomationProperties.Name="Тёмная тема" IsChecked="{Binding IsDarkTheme, Mode=TwoWay}">
-                            <Border Height="76" CornerRadius="7" Background="#0D0F15" BorderBrush="#262C3D" BorderThickness="1" Padding="7">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26"/>
-                                        <ColumnDefinition/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Background="#11141C" CornerRadius="4"/>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <Border Height="6" Width="50" HorizontalAlignment="Left" CornerRadius="3" Background="#ECEEF5"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#8B7BFF" Margin="0,0,5,0"/>
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#3DE6C0" Margin="0,0,5,0"/>
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#1E2333"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </RadioButton>
-                        <RadioButton Style="{StaticResource ThemeCard}" GroupName="theme" Tag="Светлая" AutomationProperties.Name="Светлая тема" IsChecked="{Binding IsLightTheme, Mode=TwoWay}">
-                            <Border Height="76" CornerRadius="7" Background="#F2F3F8" BorderBrush="#DADDE8" BorderThickness="1" Padding="7">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="26"/>
-                                        <ColumnDefinition/>
-                                    </Grid.ColumnDefinitions>
-                                    <Border Background="#E9EBF3" CornerRadius="4"/>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <Border Height="6" Width="50" HorizontalAlignment="Left" CornerRadius="3" Background="#1A1D29"/>
-                                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#6C5CE7" Margin="0,0,5,0"/>
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#14B8A6" Margin="0,0,5,0"/>
-                                            <Border Width="20" Height="28" CornerRadius="3" Background="#FFFFFF"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </RadioButton>
-                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding ThemeCards}" Margin="0,2,0,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource ThemeCard}" Margin="0,0,12,12" Tag="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                                             IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                    <Border Height="76" CornerRadius="7" Background="{Binding Bg}" BorderBrush="{Binding Line}" BorderThickness="1" Padding="7">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="26"/>
+                                                <ColumnDefinition/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{Binding Sidebar}" CornerRadius="4"/>
+                                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                                <Border Height="6" Width="50" HorizontalAlignment="Left" CornerRadius="3" Background="{Binding Text}"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                                    <Border Width="20" Height="28" CornerRadius="3" Background="{Binding Accent}" Margin="0,0,5,0"/>
+                                                    <Border Width="20" Height="28" CornerRadius="3" Background="{Binding Accent2}" Margin="0,0,5,0"/>
+                                                    <Border Width="20" Height="28" CornerRadius="3" Background="{Binding Card}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Лёгкий редактор акцентных цветов -->
+                    <TextBlock Text="АКЦЕНТНЫЕ ЦВЕТА" Style="{StaticResource CardLabel}"/>
+                    <Grid Margin="0,2,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <Grid.Resources>
+                            <Style x:Key="Swatch" TargetType="Button">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Margin" Value="0,0,8,0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" Width="24" Height="24" CornerRadius="12" Background="{Binding Brush}" BorderThickness="2" BorderBrush="{DynamicResource LineBrush}"/>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </Grid.Resources>
+
+                        <StackPanel VerticalAlignment="Center" Margin="0,8">
+                            <TextBlock Text="Основной акцент" FontWeight="SemiBold"/>
+                            <TextBlock Text="Кнопки, выделение, ссылки" Style="{StaticResource Caption}"/>
+                        </StackPanel>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding AccentSwatches}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Swatch}" ToolTip="{Binding Hex}" CommandParameter="{Binding Hex}"
+                                            Command="{Binding DataContext.PickAccentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="6" Background="{Binding AccentPreview}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                            <TextBox Width="104" Text="{Binding AccentHex, UpdateSourceTrigger=LostFocus}" MaxLength="7" KeyDown="OnHexKeyDown"
+                                     ToolTip="Свой цвет в формате #RRGGBB, например #FF7EB6. Enter — применить."/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,8">
+                            <TextBlock Text="Второй акцент" FontWeight="SemiBold"/>
+                            <TextBlock Text="Кнопка «Играть», индикаторы" Style="{StaticResource Caption}"/>
+                        </StackPanel>
+                        <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AccentSwatches}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Swatch}" ToolTip="{Binding Hex}" CommandParameter="{Binding Hex}"
+                                            Command="{Binding DataContext.PickAccent2Command, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="6" Background="{Binding Accent2Preview}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                            <TextBox Width="104" Text="{Binding Accent2Hex, UpdateSourceTrigger=LostFocus}" MaxLength="7" KeyDown="OnHexKeyDown"
+                                     ToolTip="Свой цвет в формате #RRGGBB. Enter — применить."/>
+                        </StackPanel>
+                    </Grid>
+                    <DockPanel Margin="0,0,0,14">
+                        <Button DockPanel.Dock="Right" Content="Сбросить к цветам темы" Command="{Binding ResetAccentsCommand}"
+                                IsEnabled="{Binding HasCustomAccent}"/>
+                        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
+                                   Text="Свои акценты применяются поверх любой темы и сохраняются при её смене."/>
+                    </DockPanel>
 
                     <c:SettingRow Title="Размер обложек" Description="Ширина карточки игры в сетке библиотеки. Тот же ползунок есть на панели библиотеки.">
                         <StackPanel Orientation="Horizontal">
@@ -406,10 +472,10 @@
                                   Description="Компактная панель поверх окна игры: масштабирование, скриншот, свернуть, закрыть. Положение и прозрачность задаются в профиле Upscaler.">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding OverlayEnabled}"/>
                     </c:SettingRow>
-                    <c:SettingRow Title="Автоматически скрывать" Description="Панель полностью исчезает, если её не трогать. Вернуть — горячей клавишей «Показать/скрыть оверлей» (по умолчанию Ctrl+Alt+O)." IsEnabled="{Binding OverlayEnabled}">
+                    <c:SettingRow Title="Автоматически скрывать" Description="Панель невидима, пока не навести курсор на её место у края окна игры, и быстро скрывается, когда курсор уходит. Также работает горячая клавиша «Показать/скрыть оверлей» (по умолчанию Ctrl+Alt+O)." IsEnabled="{Binding OverlayEnabled}">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding OverlayAutoHide}"/>
                     </c:SettingRow>
-                    <c:SettingRow Title="Задержка скрытия" IsEnabled="{Binding OverlayAutoHide}">
+                    <c:SettingRow Title="Показ при запуске игры" Description="Сколько секунд панель видна, когда окно игры появляется на экране." IsEnabled="{Binding OverlayAutoHide}">
                         <c:NumberBox Value="{Binding OverlayAutoHideSeconds}" Minimum="1" Maximum="60" Suffix="с"/>
                     </c:SettingRow>
                     <c:SettingRow Title="Показывать FPS" Description="Частота кадров захвата и вывода во время масштабирования." IsEnabled="{Binding OverlayEnabled}">
