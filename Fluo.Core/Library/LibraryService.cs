@@ -1,0 +1,185 @@
+using Fluo.Core.Data;
+using Fluo.Core.Media;
+using Fluo.Core.Models;
+using Fluo.Core.Settings;
+
+namespace Fluo.Core.Library;
+
+/// <summary>Библиотека игр: кэш в памяти + операции добавления/сканирования/удаления.</summary>
+public sealed class LibraryService
+{
+    private readonly Database _db;
+    private readonly SettingsService _settings;
+    private readonly object _sync = new();
+    private List<Game> _games = new();
+    private List<Collection> _collections = new();
+
+    public event Action? GamesChanged;
+    public event Action<Game>? GameUpdated;
+    public event Action? CollectionsChanged;
+
+    public LibraryService(Database db, SettingsService settings)
+    {
+        _db = db; _settings = settings;
+    }
+
+    public Database Db => _db;
+
+    public IReadOnlyList<Game> Games { get { lock (_sync) return _games.ToList(); } }
+    public IReadOnlyList<Collection> Collections { get { lock (_sync) return _collections.ToList(); } }
+
+    public Game? Find(long id) { lock (_sync) return _games.FirstOrDefault(g => g.Id == id); }
+
+    public void Load()
+    {
+        var games = _db.GetAllGames();
+        var cols = _db.GetCollections();
+        lock (_sync) { _games = games; _collections = cols; }
+        GamesChanged?.Invoke();
+        CollectionsChanged?.Invoke();
+    }
+
+    public void Save(Game g)
+    {
+        _db.UpdateGame(g);
+        GameUpdated?.Invoke(g);
+    }
+
+    public void NotifyUpdated(Game g) => GameUpdated?.Invoke(g);
+
+    /// <summary>Добавление одной папки. Исключение, если папка уже в библиотеке (дубликаты не создаются).</summary>
+    public Game AddFolder(string folder, DetectionResult? detection = null)
+    {
+        folder = Path.GetFullPath(folder).TrimEnd('\\');
+        if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("Папка не найдена: " + folder);
+        lock (_sync)
+        {
+            var key = Database.FolderKey(folder);
+            if (_games.Any(g => Database.FolderKey(g.FolderPath) == key))
+                throw new InvalidOperationException("Эта папка уже есть в библиотеке.");
+        }
+        var det = detection ?? ExecutableDetector.Detect(folder, _settings.Current.ScanDepth);
+        var name = Path.GetFileName(folder);
+        var g = new Game
+        {
+            Title = TitleMatcher.CleanFolderName(name),
+            FolderPath = folder,
+            Engine = det.Engine,
+            ExePath = det.Best?.RelativePath,
+            ExeSize = det.Best?.Size ?? 0,
+            DateAddedUtc = DateTime.UtcNow,
+        };
+        g.Fingerprint = ExecutableDetector.Fingerprint(folder, g.ExePath, g.ExeSize);
+        _db.InsertGame(g);
+        lock (_sync) _games.Add(g);
+        GamesChanged?.Invoke();
+        Log.Info($"Добавлена игра «{g.Title}» ({folder}), движок {g.Engine}, exe {g.ExePath ?? "—"}");
+        return g;
+    }
+
+    /// <summary>Сканирование директорий; возвращает новые добавленные игры (для очереди автоопределения VNDB).</summary>
+    public async Task<(List<Game> added, ScanResult result)> ScanAsync(CancellationToken ct, IProgress<string>? progress = null)
+    {
+        var s = _settings.Current;
+        var roots = s.ScanRoots.ToList();
+        var excluded = s.ExcludedPaths.ToList();
+        var existing = Games;
+        var result = await Task.Run(() => LibraryScanner.Scan(roots, excluded, existing, s.ScanDepth, ct, progress), ct);
+
+        var added = new List<Game>();
+        foreach (var c in result.NewFolders)
+        {
+            try { added.Add(AddFolder(c.Folder, c.Detection)); }
+            catch (Exception ex) { result.Errors.Add($"{c.Folder}: {ex.Message}"); }
+        }
+        foreach (var (game, newFolder) in result.Moved)
+        {
+            Log.Info($"Игра «{game.Title}» перемещена: {game.FolderPath} → {newFolder}");
+            game.FolderPath = newFolder;
+            game.IsMissing = false;
+            try { _db.UpdateGame(game); } catch (Exception ex) { result.Errors.Add(ex.Message); }
+        }
+        foreach (var g in result.Missing) { g.IsMissing = true; _db.UpdateGame(g); }
+        foreach (var g in result.Reappeared) { g.IsMissing = false; _db.UpdateGame(g); }
+        GamesChanged?.Invoke();
+        return (added, result);
+    }
+
+    /// <summary>Удаление записи из библиотеки. Игровые файлы НЕ удаляются никогда.</summary>
+    public void Remove(Game g, bool deleteLauncherFiles, bool excludeFromScan)
+    {
+        if (deleteLauncherFiles)
+        {
+            foreach (var sh in _db.GetScreenshots(g.Id))
+                try { if (sh.FilePath.StartsWith('@')) File.Delete(sh.FullPath); } catch { }
+            try
+            {
+                var dir = Path.Combine(AppPaths.ScreenshotsDir, g.Id.ToString());
+                if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+            catch { }
+            ImageStore.DeleteGameImages(g.Id);
+        }
+        _db.DeleteGame(g.Id);
+        if (excludeFromScan)
+            _settings.Update(s => { if (!s.ExcludedPaths.Contains(g.FolderPath, StringComparer.OrdinalIgnoreCase)) s.ExcludedPaths.Add(g.FolderPath); });
+        lock (_sync)
+        {
+            _games.RemoveAll(x => x.Id == g.Id);
+            foreach (var c in _collections) c.GameIds.Remove(g.Id);
+        }
+        GamesChanged?.Invoke();
+    }
+
+    /// <summary>Указать новое расположение папки игры (если она перемещена вручную).</summary>
+    public void Relocate(Game g, string newFolder)
+    {
+        newFolder = Path.GetFullPath(newFolder).TrimEnd('\\');
+        lock (_sync)
+        {
+            var key = Database.FolderKey(newFolder);
+            if (_games.Any(x => x.Id != g.Id && Database.FolderKey(x.FolderPath) == key))
+                throw new InvalidOperationException("Эта папка уже принадлежит другой игре в библиотеке.");
+        }
+        g.FolderPath = newFolder;
+        g.IsMissing = !Directory.Exists(newFolder);
+        if (g.ExePath != null && !Path.IsPathRooted(g.ExePath) && !File.Exists(Path.Combine(newFolder, g.ExePath)))
+        {
+            var det = ExecutableDetector.Detect(newFolder, _settings.Current.ScanDepth);
+            if (det.Best != null) { g.ExePath = det.Best.RelativePath; g.ExeSize = det.Best.Size; g.Engine = det.Engine; }
+        }
+        _db.UpdateGame(g);
+        GameUpdated?.Invoke(g);
+    }
+
+    // ---------- Коллекции ----------
+    public Collection CreateCollection(string name)
+    {
+        var id = _db.CreateCollection(name);
+        var c = new Collection { Id = id, Name = name };
+        lock (_sync) _collections.Add(c);
+        CollectionsChanged?.Invoke();
+        return c;
+    }
+
+    public void RenameCollection(Collection c, string name)
+    {
+        _db.RenameCollection(c.Id, name);
+        c.Name = name;
+        CollectionsChanged?.Invoke();
+    }
+
+    public void DeleteCollection(Collection c)
+    {
+        _db.DeleteCollection(c.Id);
+        lock (_sync) _collections.RemoveAll(x => x.Id == c.Id);
+        CollectionsChanged?.Invoke();
+    }
+
+    public void SetInCollection(Collection c, Game g, bool value)
+    {
+        _db.SetInCollection(c.Id, g.Id, value);
+        if (value) c.GameIds.Add(g.Id); else c.GameIds.Remove(g.Id);
+        CollectionsChanged?.Invoke();
+    }
+}

@@ -1,0 +1,299 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Fluo.Core.Models;
+
+namespace Fluo.Core.Vndb;
+
+public sealed class VndbException : Exception
+{
+    public bool IsNetworkError { get; }
+    /// <summary>HTTP-код ответа (0 — нет ответа сервера).</summary>
+    public int StatusCode { get; }
+    public bool IsAuthError => StatusCode is 401 or 403;
+    public bool IsRateLimit => StatusCode == 429;
+    public VndbException(string message, bool network, Exception? inner = null, int status = 0) : base(message, inner)
+    {
+        IsNetworkError = network;
+        StatusCode = status;
+    }
+}
+
+/// <summary>
+/// Клиент официального VNDB API v2 (Kana): https://api.vndb.org/kana.
+/// Соблюдает ограничения: не более ~200 запросов за 5 минут (интервал ≥ 1.6 с при длительной нагрузке,
+/// короткие всплески допускаются), обработка 429 с Retry-After, последовательные запросы.
+/// </summary>
+public sealed class VndbClient : IDisposable
+{
+    private const string BaseUrl = "https://api.vndb.org/kana/";
+    private readonly HttpClient _http;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Queue<DateTime> _recent = new();
+    private DateTime _last = DateTime.MinValue;
+
+    public VndbClient()
+    {
+        var handler = new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
+        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Fluo-VN-Launcher", "1.0"));
+        _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+    }
+
+    public HttpClient Http => _http;
+
+    private async Task ThrottleAsync(CancellationToken ct)
+    {
+        // Минимальный интервал между запросами
+        var wait = _last.AddMilliseconds(350) - DateTime.UtcNow;
+        if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+        // Скользящее окно: не более 150 запросов за 5 минут (запас относительно лимита 200)
+        while (_recent.Count > 0 && _recent.Peek() < DateTime.UtcNow.AddMinutes(-5)) _recent.Dequeue();
+        if (_recent.Count >= 150)
+        {
+            var until = _recent.Peek().AddMinutes(5) - DateTime.UtcNow;
+            if (until > TimeSpan.Zero) await Task.Delay(until, ct);
+        }
+        _last = DateTime.UtcNow;
+        _recent.Enqueue(_last);
+    }
+
+    public async Task<JsonNode> PostAsync(string endpoint, object body, CancellationToken ct)
+        => await SendAsync(HttpMethod.Post, endpoint, body, null, ct) ?? throw new VndbException("Пустой ответ VNDB", false);
+
+    /// <summary>
+    /// Универсальный запрос к API. token — токен пользователя (заголовок «Authorization: Token …»); в журнал не пишется.
+    /// Возвращает null для ответов без тела (204 No Content).
+    /// </summary>
+    public async Task<JsonNode?> SendAsync(HttpMethod method, string endpoint, object? body, string? token, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                await ThrottleAsync(ct);
+                HttpResponseMessage resp;
+                try
+                {
+                    using var req = new HttpRequestMessage(method, BaseUrl + endpoint);
+                    if (body != null)
+                        req.Content = new StringContent(body is string s ? s : JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+                    if (token != null) req.Headers.Authorization = new AuthenticationHeaderValue("Token", token);
+                    resp = await _http.SendAsync(req, ct);
+                }
+                catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    if (attempt < 2) continue;
+                    throw new VndbException("VNDB не отвечает (таймаут).", true);
+                }
+                catch (HttpRequestException ex)
+                {
+                    throw new VndbException("Нет подключения к VNDB: " + ex.Message, true, ex);
+                }
+
+                using (resp)
+                {
+                    if (resp.StatusCode == (HttpStatusCode)429 && attempt < 3)
+                    {
+                        var ra = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(5 * (attempt + 1));
+                        Log.Warn($"VNDB 429, ожидание {ra.TotalSeconds:0} с");
+                        await Task.Delay(ra, ct);
+                        continue;
+                    }
+                    if ((int)resp.StatusCode >= 500 && attempt < 2)
+                    {
+                        await Task.Delay(2000 * (attempt + 1), ct);
+                        continue;
+                    }
+                    var text = await resp.Content.ReadAsStringAsync(ct);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        var code = (int)resp.StatusCode;
+                        var msg = code switch
+                        {
+                            401 => "токен недействителен или отозван",
+                            403 => "недостаточно прав у токена",
+                            429 => "превышен лимит запросов, повторите позже",
+                            _ => text.Trim(),
+                        };
+                        throw new VndbException($"VNDB вернул ошибку {code}: {msg}", code >= 500, null, code);
+                    }
+                    if (string.IsNullOrWhiteSpace(text)) return null;
+                    return JsonNode.Parse(text);
+                }
+            }
+        }
+        finally { _gate.Release(); }
+    }
+
+    private const string SearchFields =
+        "id,title,alttitle,titles.title,titles.latin,titles.lang,titles.main,aliases,released,rating,votecount,image.url,image.thumbnail,image.sexual,developers.name";
+
+    private const string FullFields =
+        "id,title,alttitle,titles.title,titles.latin,titles.lang,titles.main,aliases,released,rating,votecount,description," +
+        "length,length_minutes,languages,olang,platforms,image.url,image.sexual,developers.name," +
+        "screenshots.url,screenshots.thumbnail,screenshots.sexual,screenshots.violence," +
+        "tags.id,tags.name,tags.category,tags.rating,tags.spoiler";
+
+    public static string? NormalizeId(string input)
+    {
+        input = input.Trim();
+        var m = System.Text.RegularExpressions.Regex.Match(input, @"(?:vndb\.org/)?v(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return "v" + m.Groups[1].Value;
+        if (int.TryParse(input, out var n) && n > 0) return "v" + n;
+        return null;
+    }
+
+    public async Task<List<VnCandidate>> SearchAsync(string query, int results, CancellationToken ct)
+    {
+        var body = new { filters = new object[] { "search", "=", query }, fields = SearchFields, results, sort = "searchrank" };
+        var json = await PostAsync("vn", body, ct);
+        return ParseCandidates(json);
+    }
+
+    public async Task<VnCandidate?> GetCandidateAsync(string id, CancellationToken ct)
+    {
+        var body = new { filters = new object[] { "id", "=", id }, fields = SearchFields, results = 1 };
+        var json = await PostAsync("vn", body, ct);
+        return ParseCandidates(json).FirstOrDefault();
+    }
+
+    private static List<VnCandidate> ParseCandidates(JsonNode json)
+    {
+        var list = new List<VnCandidate>();
+        foreach (var r in json["results"]?.AsArray() ?? new JsonArray())
+        {
+            if (r == null) continue;
+            var c = new VnCandidate
+            {
+                Id = r["id"]?.GetValue<string>() ?? "",
+                Title = r["title"]?.GetValue<string>() ?? "",
+                AltTitle = J.S(r["alttitle"]),
+                Released = J.S(r["released"]),
+                Rating = J.D(r["rating"]),
+                ImageUrl = J.S(r["image"]?["thumbnail"]) ?? J.S(r["image"]?["url"]),
+                ImageSexual = r["image"]?["sexual"]?.GetValue<double>() ?? 0,
+                VoteCount = J.I(r["votecount"]) ?? 0,
+            };
+            foreach (var d in r["developers"]?.AsArray() ?? new JsonArray())
+                if (d?["name"] != null) c.Developers.Add(d["name"]!.GetValue<string>());
+            c.AllNames.Add(c.Title);
+            if (c.AltTitle != null) c.AllNames.Add(c.AltTitle);
+            foreach (var t in r["titles"]?.AsArray() ?? new JsonArray())
+            {
+                if (t?["title"] != null) c.AllNames.Add(t["title"]!.GetValue<string>());
+                if (J.S(t?["latin"]) is { } ls) c.AllNames.Add(ls);
+            }
+            foreach (var a in r["aliases"]?.AsArray() ?? new JsonArray())
+                if (a != null) c.Aliases.Add(a.GetValue<string>());
+            c.AllNames = c.AllNames.Distinct().ToList();
+            list.Add(c);
+        }
+        return list;
+    }
+
+    /// <summary>Полные метаданные VN + данные изданий (издатели, возрастной рейтинг).</summary>
+    public async Task<VnMetadata?> GetVnAsync(string id, CancellationToken ct)
+    {
+        var body = new { filters = new object[] { "id", "=", id }, fields = FullFields, results = 1 };
+        var json = await PostAsync("vn", body, ct);
+        var r = json["results"]?.AsArray().FirstOrDefault();
+        if (r == null) return null;
+
+        var m = new VnMetadata
+        {
+            VndbId = r["id"]!.GetValue<string>(),
+            Title = r["title"]?.GetValue<string>() ?? "",
+            AltTitle = J.S(r["alttitle"]),
+            Released = J.S(r["released"]),
+            Rating = J.D(r["rating"]),
+            VoteCount = r["votecount"]?.GetValue<int>() ?? 0,
+            Description = VndbMarkup.ToPlainText(J.S(r["description"])),
+            LengthMinutes = J.I(r["length_minutes"]),
+            LengthCategory = J.I(r["length"]),
+            ImageUrl = J.S(r["image"]?["url"]),
+            ImageSexual = r["image"]?["sexual"]?.GetValue<double>() ?? 0,
+            FetchedUtc = DateTime.UtcNow,
+        };
+        foreach (var t in r["titles"]?.AsArray() ?? new JsonArray())
+        {
+            if (t == null) continue;
+            m.Titles.Add(new VnTitle
+            {
+                Title = t["title"]?.GetValue<string>() ?? "",
+                Latin = J.S(t["latin"]),
+                Lang = J.S(t["lang"]),
+                Main = t["main"]?.GetValue<bool>() ?? false,
+            });
+        }
+        foreach (var a in r["aliases"]?.AsArray() ?? new JsonArray()) if (a != null) m.Aliases.Add(a.GetValue<string>());
+        foreach (var a in r["languages"]?.AsArray() ?? new JsonArray()) if (a != null) m.Languages.Add(a.GetValue<string>());
+        if (J.S(r["olang"]) is { } ol) m.OriginalLanguages.Add(ol);
+        foreach (var a in r["platforms"]?.AsArray() ?? new JsonArray()) if (a != null) m.Platforms.Add(a.GetValue<string>());
+        foreach (var d in r["developers"]?.AsArray() ?? new JsonArray())
+            if (d?["name"] != null) m.Developers.Add(d["name"]!.GetValue<string>());
+        foreach (var s in r["screenshots"]?.AsArray() ?? new JsonArray())
+        {
+            if (s == null) continue;
+            m.Screenshots.Add(new VnScreenshot
+            {
+                Url = s["url"]?.GetValue<string>() ?? "",
+                Thumbnail = J.S(s["thumbnail"]),
+                Sexual = s["sexual"]?.GetValue<double>() ?? 0,
+                Violence = s["violence"]?.GetValue<double>() ?? 0,
+            });
+        }
+        foreach (var t in r["tags"]?.AsArray() ?? new JsonArray())
+        {
+            if (t == null) continue;
+            m.Tags.Add(new VnTag
+            {
+                Id = t["id"]?.GetValue<string>() ?? "",
+                Name = t["name"]?.GetValue<string>() ?? "",
+                Category = t["category"]?.GetValue<string>() ?? "cont",
+                Rating = t["rating"]?.GetValue<double>() ?? 0,
+                Spoiler = t["spoiler"]?.GetValue<int>() ?? 0,
+            });
+        }
+        m.Tags.Sort((a, b) => b.Rating.CompareTo(a.Rating));
+        m.Genres = GenreMap.FromTags(m.Tags);
+
+        // Издания: издатели и возрастной рейтинг (необязательная часть — ошибка не мешает основным данным)
+        try
+        {
+            var relBody = new
+            {
+                filters = new object[] { "vn", "=", new object[] { "id", "=", id } },
+                fields = "minage,official,producers.name,producers.developer,producers.publisher",
+                results = 100,
+            };
+            var rel = await PostAsync("release", relBody, ct);
+            var publishers = new List<string>();
+            var ages = new List<int>();
+            foreach (var x in rel["results"]?.AsArray() ?? new JsonArray())
+            {
+                if (x == null) continue;
+                if (J.I(x["minage"]) is int age && (x["official"]?.GetValue<bool>() ?? true)) ages.Add(age);
+                foreach (var p in x["producers"]?.AsArray() ?? new JsonArray())
+                    if (p?["publisher"]?.GetValue<bool>() == true && p["name"] != null)
+                    {
+                        var n = p["name"]!.GetValue<string>();
+                        if (!publishers.Contains(n)) publishers.Add(n);
+                    }
+            }
+            m.Publishers = publishers;
+            if (ages.Count > 0) m.AgeRating = ages.Max();
+        }
+        catch (VndbException ex) when (!ex.IsNetworkError)
+        {
+            Log.Warn($"VNDB releases {id}: {ex.Message}");
+        }
+        return m;
+    }
+
+    public void Dispose() => _http.Dispose();
+}
+

@@ -1,0 +1,111 @@
+using Fluo.Core.Models;
+
+namespace Fluo.Core.Settings;
+
+public sealed class AppSettings
+{
+    public int SchemaVersion { get; set; } = 1;
+
+    // Внешний вид
+    public string Theme { get; set; } = "Dark";          // Dark / Light
+    public double CoverWidth { get; set; } = 180;          // ширина обложки в сетке
+    public string ViewMode { get; set; } = "Grid";         // Grid / List
+    public string SortBy { get; set; } = "Title";
+    public bool SortDescending { get; set; }
+    public bool BlurNsfwCovers { get; set; } = true;
+    public bool ShowHiddenGames { get; set; }
+    public bool HideSpoilerTags { get; set; } = true;
+    public bool ShowEroTags { get; set; } = false;
+
+    // Библиотека / сканирование
+    public List<string> ScanRoots { get; set; } = new();
+    public List<string> ExcludedPaths { get; set; } = new();
+    public int AutoScanIntervalMinutes { get; set; } = 0;   // 0 = выкл
+    public bool ScanOnStartup { get; set; } = true;
+    public int ScanDepth { get; set; } = 3;
+
+    // VNDB
+    public bool VndbAutoIdentify { get; set; } = true;
+    public bool VndbAutoLink { get; set; } = true;
+    public double VndbAutoLinkThreshold { get; set; } = 0.92;
+    public bool VndbAutoRefresh { get; set; } = true;
+    public int VndbRefreshDays { get; set; } = 30;
+    public bool VndbUseScreenshotAsBanner { get; set; } = true;
+    public string VndbTitleLanguage { get; set; } = "romaji"; // romaji / original / en
+
+    // Перевод описаний
+    public bool TranslateEnabled { get; set; } = false;
+    public string TranslateService { get; set; } = "google";   // google / mymemory / lingva
+    public string TranslateTarget { get; set; } = "ru";
+    public bool TranslateAuto { get; set; } = false;           // переводить сразу при открытии страницы
+    public string LingvaInstance { get; set; } = "https://lingva.ml";
+
+    // Аккаунт VNDB (токен хранится отдельно, в зашифрованном файле)
+    public string? VndbUserId { get; set; }
+    public string? VndbUsername { get; set; }
+    public List<string> VndbPermissions { get; set; } = new();
+    public DateTime? VndbConnectedUtc { get; set; }
+    public DateTime? VndbTokenCheckedUtc { get; set; }
+    public bool VndbTokenInvalid { get; set; }
+    public DateTime? VndbLastSyncUtc { get; set; }
+    public DateTime? VndbLastCheckUtc { get; set; }
+    public bool VndbInitialSyncDone { get; set; }
+    public bool VndbSyncEnabled { get; set; } = true;          // автоматическая синхронизация
+    public bool VndbSyncStatus { get; set; } = true;
+    public bool VndbSyncVote { get; set; } = true;
+    public bool VndbSyncNotes { get; set; } = true;
+    public bool VndbSyncOnStartup { get; set; } = true;
+    public bool VndbSyncOnExit { get; set; } = true;
+    public int VndbCheckIntervalMinutes { get; set; } = 30;    // 0 = не проверять периодически
+    public bool VndbPlaytimeInNotes { get; set; } = false;     // «Добавлять игровое время в Notes VNDB»
+    public bool VndbPlaytimeConsent { get; set; } = false;
+
+    // Запуск игр
+    public bool MinimizeLauncherOnPlay { get; set; } = true;
+    public bool RestoreLauncherOnExit { get; set; } = true;
+    public bool SetPlayingStatusOnFirstLaunch { get; set; } = true;
+    public bool ConfirmForceKill { get; set; } = true;
+
+    // Учёт времени
+    public bool CountOnlyWhenForeground { get; set; } = false;
+    public int MinSessionSeconds { get; set; } = 10;
+    public int ProcessGraceSeconds { get; set; } = 6;
+
+    // Резервное копирование
+    public bool AutoBackupEnabled { get; set; } = false;
+    public int AutoBackupIntervalDays { get; set; } = 7;
+    public string? AutoBackupFolder { get; set; }
+    public int AutoBackupKeep { get; set; } = 5;
+    public DateTime? LastAutoBackupUtc { get; set; }
+    public bool BackupIncludeScreenshots { get; set; } = true;
+
+    // Статистика
+    public int StatsTopGenres { get; set; } = 10;
+    public bool StatsIncludeHidden { get; set; } = false;
+    public int StatsMonths { get; set; } = 12;
+
+    // Изображения
+    public string ScreenshotFormat { get; set; } = "png";   // png / jpg
+    public int JpegQuality { get; set; } = 92;
+    public bool ScreenshotSound { get; set; } = true;
+    public int CoverMaxWidth { get; set; } = 0;              // 0 = как есть
+
+    // Оверлей
+    public bool OverlayEnabled { get; set; } = true;
+    public bool OverlayAutoHide { get; set; } = true;
+    public int OverlayAutoHideSeconds { get; set; } = 3;
+    public bool OverlayShowFps { get; set; } = true;
+
+    // Upscaler
+    public bool UpscalerEnabled { get; set; } = true;
+    public long? DefaultProfileId { get; set; }
+
+    // Горячие клавиши (глобальные)
+    public bool HotkeysEnabled { get; set; } = true;
+    public HotkeySet Hotkeys { get; set; } = new();
+
+    // Окно
+    public double WindowWidth { get; set; } = 1400;
+    public double WindowHeight { get; set; } = 860;
+    public bool WindowMaximized { get; set; }
+}

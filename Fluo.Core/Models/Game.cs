@@ -1,0 +1,112 @@
+namespace Fluo.Core.Models;
+
+/// <summary>Статус прохождения.</summary>
+public enum GameStatus
+{
+    NotStarted = 0, // Не начата
+    Playing = 1,    // Прохожу
+    Paused = 2,     // Приостановлена
+    Completed = 3,  // Пройдена
+    Postponed = 4,  // Отложена
+    Dropped = 5,    // Брошена
+}
+
+public enum IdentifyState
+{
+    None = 0,      // ещё не определялась
+    Linked = 1,    // привязана к VNDB
+    Pending = 2,   // есть кандидаты, нужно подтверждение пользователя
+    NotFound = 3,  // ничего не найдено
+    Manual = 4,    // пользователь отказался от привязки
+}
+
+public sealed class Game
+{
+    public long Id { get; set; }
+    public string Title { get; set; } = "";
+    public string FolderPath { get; set; } = "";
+    /// <summary>Путь к exe: относительный от FolderPath или абсолютный (если вне папки).</summary>
+    public string? ExePath { get; set; }
+    public string? WorkingDir { get; set; }
+    public string? LaunchArgs { get; set; }
+    public bool RunAsAdmin { get; set; }
+    /// <summary>Запуск через программу-обёртку (например, Locale Emulator: LEProc.exe). Аргументы: {exe} заменяется путём к игре.</summary>
+    public string? WrapperPath { get; set; }
+    public string? WrapperArgs { get; set; }
+    /// <summary>Доп. имена процессов игры через запятую (если игра запускается внешним лаунчером из другой папки).</summary>
+    public string? ExtraProcessNames { get; set; }
+    public string? Engine { get; set; }
+    public string? Fingerprint { get; set; }
+    public long ExeSize { get; set; }
+
+    public string? VndbId { get; set; }
+    public IdentifyState IdentifyState { get; set; }
+    public DateTime? MetaUpdatedUtc { get; set; }
+
+    public GameStatus Status { get; set; }
+    public bool Favorite { get; set; }
+    public bool Hidden { get; set; }
+    /// <summary>Пользовательская оценка 1.0–10.0 с шагом 0.1.</summary>
+    public double? UserRating { get; set; }
+    public string? UserReview { get; set; }
+    public string? Notes { get; set; }
+    /// <summary>Notes личного списка VNDB (отдельно от локального отзыва).</summary>
+    public string? VndbNotes { get; set; }
+
+    /// <summary>Нормализация оценки: 1.0–10.0, одна десятая; иначе null.</summary>
+    public static double? NormalizeRating(double? v)
+    {
+        if (v is not double d || double.IsNaN(d)) return null;
+        d = Math.Round(d, 1, MidpointRounding.AwayFromZero);
+        return d is >= 1.0 and <= 10.0 ? d : null;
+    }
+
+    public DateTime DateAddedUtc { get; set; }
+    public DateTime? LastPlayedUtc { get; set; }
+    public long TotalSeconds { get; set; }
+    public long LastSessionSeconds { get; set; }
+
+    public bool IsMissing { get; set; }
+    /// <summary>Пути в хранилище лаунчера (формат AppPaths.ToStoragePath).</summary>
+    public string? CoverPath { get; set; }
+    public string? BannerPath { get; set; }
+    public bool CustomCover { get; set; }
+    public bool CustomBanner { get; set; }
+    public long? UpscaleProfileId { get; set; }
+    /// <summary>Пользовательские жанры (дополняют жанры из VNDB).</summary>
+    public List<string> CustomGenres { get; set; } = new();
+
+    /// <summary>Метаданные VNDB (кэш), загружаются вместе с библиотекой.</summary>
+    public VnMetadata? Meta { get; set; }
+
+    public string? ResolveExe()
+    {
+        if (string.IsNullOrWhiteSpace(ExePath)) return null;
+        return Path.IsPathRooted(ExePath) ? ExePath : Path.Combine(FolderPath, ExePath);
+    }
+
+    public string ResolveWorkingDir()
+    {
+        if (!string.IsNullOrWhiteSpace(WorkingDir))
+            return Path.IsPathRooted(WorkingDir) ? WorkingDir! : Path.Combine(FolderPath, WorkingDir!);
+        var exe = ResolveExe();
+        return exe != null ? Path.GetDirectoryName(exe) ?? FolderPath : FolderPath;
+    }
+
+    public string VndbUrl => VndbId == null ? "" : $"https://vndb.org/{VndbId}";
+
+    public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Path.GetFileName(FolderPath) : Title;
+
+    public int? Year => Meta?.Year;
+
+    public IEnumerable<string> Genres
+    {
+        get
+        {
+            var set = new List<string>();
+            if (Meta != null) set.AddRange(Meta.Genres);
+            foreach (var g in CustomGenres) if (!set.Contains(g, StringComparer.OrdinalIgnoreCase)) set.Add(g);
+            return set;
+        }
+    }
+}
