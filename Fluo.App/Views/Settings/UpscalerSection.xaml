@@ -1,0 +1,220 @@
+<UserControl x:Class="Fluo.App.Views.SettingsSections.UpscalerSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Fluo.App.Controls"
+             xmlns:vm="clr-namespace:Fluo.App.ViewModels"
+             xmlns:svc="clr-namespace:Fluo.App.Services">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Fluo;component/Views/Settings/SettingsStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Tag="sec:upscaler">
+        <StackPanel Style="{StaticResource SecHeader}">
+            <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE740;" Style="{StaticResource SecIconText}"/></Border>
+            <StackPanel>
+                <TextBlock Text="Upscaler" Style="{StaticResource SecTitle}"/>
+                <TextBlock Text="Встроенное масштабирование окна игры и профили масштабирования" Style="{StaticResource SecSub}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Style="{StaticResource SetCard}">
+            <StackPanel>
+                <c:SettingRow Title="Включить масштабирование" BorderThickness="0"
+                              Description="Разрешить запуск модуля масштабирования (кнопка в оверлее, горячая клавиша или автозапуск из профиля).">
+                    <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding UpscalerEnabled}"/>
+                </c:SettingRow>
+                <c:SettingRow Title="Профиль по умолчанию" Description="Применяется к играм, у которых нет своего профиля.">
+                    <ComboBox Width="260" ItemsSource="{Binding SharedProfiles}" DisplayMemberPath="Name" SelectedItem="{Binding DefaultProfile}"/>
+                </c:SettingRow>
+            </StackPanel>
+        </Border>
+
+        <!-- Менеджер профилей -->
+        <Border Style="{StaticResource SetCard}" Padding="20,4,20,18">
+            <StackPanel>
+                <DockPanel Margin="0,16,0,10">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE710;" Content="Новый профиль" Command="{Binding NewProfileCommand}" ToolTip="Создать общий профиль"/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE8AC;" Margin="6,0,0,0" ToolTip="Переименовать выбранный профиль" Command="{Binding RenameProfileCommand}"
+                                IsEnabled="{Binding CanModifySelected}"/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Удалить выбранный профиль" Command="{Binding DeleteProfileCommand}"
+                                IsEnabled="{Binding CanModifySelected}"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Профили масштабирования" Foreground="{DynamicResource TextBrush}" FontSize="13.5"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0"
+                                   Text="Общие профили можно назначать любым играм; профили игр создаются на странице игры или из оверлея. Встроенные профили нельзя удалить или переименовать."/>
+                    </StackPanel>
+                </DockPanel>
+
+                <ListBox ItemsSource="{Binding ProfileEntries}" SelectedItem="{Binding SelectedProfile}" Focusable="False"
+                         Background="Transparent" BorderThickness="0">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter/>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:AdaptiveGrid MinColumnWidth="250" MaxColumns="3" Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Bd" CornerRadius="9" Padding="12,9" Background="{DynamicResource Panel2Brush}" BorderThickness="1.5" BorderBrush="Transparent">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ProfileEntry}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentBrush}"
+                                           VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,1" Margin="6,0,0,0"
+                                                VerticalAlignment="Center" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" ToolTip="Профиль по умолчанию">
+                                            <TextBlock Text="ПО УМОЛЧ." FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding AlgorithmName}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"/>
+                                    <TextBlock Text="{Binding Kind}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Kind}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Редактор выбранного профиля -->
+                <Border Background="{DynamicResource Panel2Brush}" CornerRadius="10" Padding="18,14,18,16" Margin="0,14,0,0"
+                        Visibility="{Binding HasSelectedProfile, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource GhostButton}" Content="Отменить изменения" Command="{Binding RevertProfileCommand}"
+                                        Visibility="{Binding IsProfileDirty, Converter={StaticResource BoolToVis}}"/>
+                                <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE74E;" Content="Сохранить профиль" Margin="8,0,0,0"
+                                        Command="{Binding SaveProfileCommand}"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource H3}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="Настройки профиля"/> <Run Text="{Binding SelectedProfile.Name, Mode=OneWay, StringFormat=«{0}»}"/>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource WarningBrush}" Text="● Есть несохранённые изменения"
+                                           Visibility="{Binding IsProfileDirty, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Style="{StaticResource Hint}" Text="Изменения вступают в силу после сохранения и применяются при следующем включении масштабирования."
+                                           Visibility="{Binding IsProfileDirty, Converter={StaticResource InvBoolToVis}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,12,0,4"/>
+                        <c:UpscaleSettingsEditor x:Name="Editor" DataContext="{Binding EditSettings}" Changed="OnEditorChanged" LostKeyboardFocus="OnEditorLostFocus"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Алгоритмы и ограничения -->
+        <Border Style="{StaticResource SetCard}" Padding="20,4,20,18">
+            <StackPanel>
+                <DockPanel Margin="0,16,0,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconTextButton}" Tag="&#xE72C;" Content="Проверить снова" Command="{Binding RecheckAlgorithmsCommand}"
+                            IsEnabled="{Binding IsCheckingAlgorithms, Converter={StaticResource InvBool}}"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Алгоритмы на этом компьютере" Foreground="{DynamicResource TextBrush}" FontSize="13.5"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0" Text="Доступность проверяется модулем Fluo.Upscaler компиляцией шейдеров на вашем GPU."/>
+                    </StackPanel>
+                </DockPanel>
+                <Border Style="{StaticResource NoteBox}" BorderBrush="{DynamicResource DangerBrush}" Margin="0,0,0,8"
+                        Visibility="{Binding UpscalerExeExists, Converter={StaticResource InvBoolToVis}}">
+                    <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource DangerBrush}" Text="Файл Fluo.Upscaler.exe не найден рядом с программой — масштабирование недоступно. Переустановите Fluo."/>
+                </Border>
+                <ProgressBar IsIndeterminate="True" Margin="0,0,0,8" Visibility="{Binding IsCheckingAlgorithms, Converter={StaticResource BoolToVis}}"/>
+                <ItemsControl ItemsSource="{Binding Algorithms}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <c:AdaptiveGrid MinColumnWidth="300" MaxColumns="2" Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type svc:AlgorithmOption}">
+                            <Border Background="{DynamicResource Panel2Brush}" CornerRadius="8" Padding="12,9">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource SuccessBrush}"
+                                               VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                    <StackPanel Grid.Column="1">
+                                        <DockPanel>
+                                            <TextBlock x:Name="State" DockPanel.Dock="Right" Text="доступен" FontSize="11" Foreground="{DynamicResource SuccessBrush}" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Available}" Value="False">
+                                    <Setter TargetName="Mark" Property="Text" Value="&#xE711;"/>
+                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                    <Setter TargetName="State" Property="Text" Value="недоступен на этом GPU"/>
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                </DataTrigger>
+                                <!-- Без модуля Fluo.Upscaler доступность проверить нельзя — не утверждаем, что алгоритм доступен -->
+                                <DataTrigger Binding="{Binding DataContext.UpscalerExeExists, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="False">
+                                    <Setter TargetName="Mark" Property="Text" Value="&#xE9CE;"/>
+                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                    <Setter TargetName="State" Property="Text" Value="не проверено"/>
+                                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="ОГРАНИЧЕНИЯ" Style="{StaticResource CardLabel}" Margin="0,18,0,6"/>
+                <Border Style="{StaticResource NoteBox}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,4"
+                                   Text="• Игра должна работать в оконном режиме или в режиме «окно без рамки». Эксклюзивный полноэкранный режим не поддерживается — переключите игру в окно (часто Alt+Enter или настройки игры)."/>
+                        <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,4"
+                                   Text="• В Windows 10 при захвате через Windows Graphics Capture вокруг окна игры показывается жёлтая рамка — это ограничение системы; в Windows 11 рамки нет."/>
+                        <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,4"
+                                   Text="• Игры, запущенные от имени администратора, нельзя захватить, пока Fluo работает без прав администратора."/>
+                        <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource SubTextBrush}"
+                                   Text="• Если вместо изображения чёрный экран (часто у старых игр на DirectDraw), выберите в профиле метод захвата «GDI»."/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

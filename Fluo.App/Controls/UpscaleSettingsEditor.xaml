@@ -1,0 +1,93 @@
+<UserControl x:Class="Fluo.App.Controls.UpscaleSettingsEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Fluo.App.Controls">
+    <!-- DataContext: Fluo.Core.Models.UpscaleSettings -->
+    <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Алгоритм масштабирования" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                <ComboBox x:Name="AlgoBox" SelectedValuePath="Id" SelectedValue="{Binding Algorithm}" SelectionChanged="OnAnyChanged">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                            <Setter Property="IsEnabled" Value="{Binding Available}"/>
+                            <Setter Property="ToolTip" Value="{Binding Description}"/>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock x:Name="AlgoDesc" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+
+                <DockPanel Margin="0,4,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=SharpSlider, StringFormat={}{0:0.00}}" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="Резкость FSR (RCAS)" Style="{StaticResource FieldLabel}"/>
+                </DockPanel>
+                <Slider x:Name="SharpSlider" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding Sharpness}" ValueChanged="OnAnyChanged"/>
+
+                <TextBlock Text="Режим отображения" Style="{StaticResource FieldLabel}"/>
+                <ComboBox x:Name="ModeBox" SelectedValuePath="Id" DisplayMemberPath="Name" SelectedValue="{Binding ScaleMode}" SelectionChanged="OnAnyChanged"/>
+
+                <TextBlock Text="Разрешение области вывода (0 × 0 — весь монитор)" Style="{StaticResource FieldLabel}"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="80" Text="{Binding TargetWidth}" TextChanged="OnAnyChanged"/>
+                    <TextBlock Text="×" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBox Width="80" Text="{Binding TargetHeight}" TextChanged="OnAnyChanged"/>
+                    <ComboBox x:Name="PresetBox" Width="150" Margin="10,0,0,0" SelectionChanged="OnPreset" ToolTip="Быстрый выбор"/>
+                </StackPanel>
+
+                <TextBlock Text="Метод захвата" Style="{StaticResource FieldLabel}"/>
+                <ComboBox x:Name="CaptureBox" SelectedValuePath="Id" DisplayMemberPath="Name" SelectedValue="{Binding CaptureMethod}" SelectionChanged="OnAnyChanged"/>
+                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,0"
+                           Text="WGC подходит для большинства игр (Ren'Py, Unity, KiriKiri, TyranoBuilder). GDI — для старых игр, если изображение чёрное."/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Курсор и вывод" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                <CheckBox Style="{StaticResource Switch}" Content="Захватывать курсор в области игры (клики попадают в игру)" IsChecked="{Binding CursorCapture}" Click="OnAnyChanged"/>
+                <CheckBox Style="{StaticResource Switch}" Content="Рисовать курсор в масштабированном изображении" IsChecked="{Binding DrawCursor}" Click="OnAnyChanged"/>
+                <CheckBox Style="{StaticResource Switch}" Content="Подстраивать скорость мыши под масштаб" IsChecked="{Binding AdjustCursorSpeed}" Click="OnAnyChanged"/>
+                <CheckBox Style="{StaticResource Switch}" Content="Вертикальная синхронизация (без разрывов)" IsChecked="{Binding VSync}" Click="OnAnyChanged"/>
+                <CheckBox Style="{StaticResource Switch}" Content="Включать масштабирование автоматически после запуска" IsChecked="{Binding AutoStart}" Click="OnAnyChanged"/>
+
+                <TextBlock Text="Положение оверлея" Style="{StaticResource FieldLabel}"/>
+                <ComboBox x:Name="PosBox" SelectedValuePath="Id" DisplayMemberPath="Name" SelectedValue="{Binding OverlayPosition}" SelectionChanged="OnAnyChanged"/>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=OpSlider, StringFormat={}{0:P0}}" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="Непрозрачность оверлея" Style="{StaticResource FieldLabel}"/>
+                </DockPanel>
+                <Slider x:Name="OpSlider" Minimum="0.3" Maximum="1" Value="{Binding OverlayOpacity}" ValueChanged="OnAnyChanged"/>
+
+                <CheckBox Style="{StaticResource Switch}" Margin="0,14,0,4" Content="Свои горячие клавиши для этого профиля" IsChecked="{Binding UseCustomHotkeys}" Click="OnCustomHotkeys"/>
+                <Grid x:Name="HotkeyGrid" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Масштабирование вкл/выкл" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                    <c:HotkeyBox Grid.Column="1" Margin="0,3" Hotkey="{Binding Hotkeys.ToggleUpscale}" HotkeyChanged="OnHotkeyChanged"/>
+                    <TextBlock Grid.Row="1" Text="Показать/скрыть оверлей" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                    <c:HotkeyBox Grid.Row="1" Grid.Column="1" Margin="0,3" Hotkey="{Binding Hotkeys.ToggleOverlay}" HotkeyChanged="OnHotkeyChanged"/>
+                    <TextBlock Grid.Row="2" Text="Свернуть игру" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                    <c:HotkeyBox Grid.Row="2" Grid.Column="1" Margin="0,3" Hotkey="{Binding Hotkeys.MinimizeGame}" HotkeyChanged="OnHotkeyChanged"/>
+                    <TextBlock Grid.Row="3" Text="Вернуть игру" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                    <c:HotkeyBox Grid.Row="3" Grid.Column="1" Margin="0,3" Hotkey="{Binding Hotkeys.RestoreGame}" HotkeyChanged="OnHotkeyChanged"/>
+                    <TextBlock Grid.Row="4" Text="Скриншот" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                    <c:HotkeyBox Grid.Row="4" Grid.Column="1" Margin="0,3" Hotkey="{Binding Hotkeys.Screenshot}" HotkeyChanged="OnHotkeyChanged"/>
+                </Grid>
+                <TextBlock x:Name="HotkeyWarn" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

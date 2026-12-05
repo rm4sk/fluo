@@ -1,0 +1,85 @@
+<UserControl x:Class="Fluo.App.Views.SettingsSections.HotkeysSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Fluo.App.Controls"
+             xmlns:vm="clr-namespace:Fluo.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Fluo;component/Views/Settings/SettingsStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Tag="sec:hotkeys">
+        <StackPanel Style="{StaticResource SecHeader}">
+            <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE765;" Style="{StaticResource SecIconText}"/></Border>
+            <StackPanel>
+                <TextBlock Text="Горячие клавиши" Style="{StaticResource SecTitle}"/>
+                <TextBlock Text="Глобальные сочетания для управления запущенной игрой" Style="{StaticResource SecSub}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <Border Style="{StaticResource SetCard}" Padding="20,4,20,18">
+            <StackPanel>
+                <c:SettingRow Title="Глобальные горячие клавиши" BorderThickness="0"
+                              Description="Работают, пока запущена игра из Fluo, даже если окно игры в фокусе. Профиль масштабирования может задавать свои сочетания.">
+                    <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding HotkeysEnabled}"/>
+                </c:SettingRow>
+
+                <ItemsControl ItemsSource="{Binding HotkeyRows}" Focusable="False" IsEnabled="{Binding HotkeysEnabled}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:HotkeyRow}">
+                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Включить это сочетание"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="13.5"/>
+                                        <TextBlock x:Name="Warn" Text="{Binding Warning}" Style="{StaticResource Hint}" Foreground="{DynamicResource WarningBrush}" Margin="0,3,0,0"
+                                                   Visibility="{Binding Warning, Converter={StaticResource StrToVis}}"/>
+                                    </StackPanel>
+                                    <c:HotkeyBox Grid.Column="2" Width="210" VerticalAlignment="Center" Style="{StaticResource {x:Type TextBox}}" Hotkey="{Binding Hotkey}" HotkeyChanged="OnHotkeyChanged" IsEnabled="{Binding IsEnabled}"
+                                                 GotKeyboardFocus="OnBoxFocus" LostKeyboardFocus="OnBoxLostFocus"/>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                    <Setter TargetName="Warn" Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Style="{StaticResource NoteBox}" BorderBrush="{DynamicResource DangerBrush}" Margin="0,6,0,0"
+                        Visibility="{Binding HotkeyConflicts, Converter={StaticResource StrToVis}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,1,10,0"/>
+                        <TextBlock Text="{Binding HotkeyConflicts}" Style="{StaticResource Hint}" Foreground="{DynamicResource TextBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                           Text="Щёлкните поле и нажмите сочетание; Backspace — очистить, Esc — отмена. Рекомендуются Ctrl+Alt+клавиша: такие сочетания почти не используются новеллами."/>
+
+                <DockPanel Margin="0,14,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource GhostButton}" Content="Отменить" Command="{Binding RevertHotkeysCommand}"
+                                Visibility="{Binding HasHotkeyChanges, Converter={StaticResource BoolToVis}}"/>
+                        <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE73E;" Content="Применить" Margin="8,0,0,0" Command="{Binding ApplyHotkeysCommand}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE777;" Content="Сбросить по умолчанию" Command="{Binding ResetHotkeysToDefaultCommand}"/>
+                        <TextBlock Text="● Изменения не применены" Style="{StaticResource Hint}" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="14,0,0,0"
+                                   Visibility="{Binding HasHotkeyChanges, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

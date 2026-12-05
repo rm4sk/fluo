@@ -1,0 +1,38 @@
+Fluo — Visual Novel Library
+Сторонние компоненты и лицензии / Third-party components and licenses
+=====================================================================
+
+Все перечисленные компоненты распространяются по свободным лицензиям, допускающим
+распространение в составе приложения. Код Magpie (GPL-3.0) НЕ используется —
+модуль масштабирования реализован самостоятельно.
+
+1. .NET 8 Runtime, WPF, Windows Forms (Microsoft) — MIT License
+   https://github.com/dotnet/runtime , https://github.com/dotnet/wpf
+
+2. Microsoft.Data.Sqlite (Microsoft) — MIT License
+   SQLitePCLRaw (Eric Sink) — Apache License 2.0
+   SQLite — Public Domain (https://sqlite.org/copyright.html)
+
+3. CommunityToolkit.Mvvm (.NET Foundation) — MIT License
+
+4. Vortice.Windows (Vortice.Direct3D11, Vortice.DXGI, Vortice.D3DCompiler, Vortice.Direct2D1,
+   Vortice.DirectX, Vortice.Mathematics) — Amer Koleci and contributors — MIT License
+   SharpGen.Runtime — MIT License
+   https://github.com/amerkoleci/Vortice.Windows
+
+5. Microsoft.Windows.SDK.NET / C#/WinRT (CsWinRT) — MIT License
+
+6. AMD FidelityFX Super Resolution 1.0 (ffx_a.h, ffx_fsr1.h) — Copyright (c) 2021 Advanced Micro Devices, Inc.
+   MIT License — текст лицензии: Licenses\FSR_LICENSE.txt
+   https://github.com/GPUOpen-Effects/FidelityFX-FSR
+
+7. Anime4K (Anime4K_Upscale_CNN_x2_S/M/L) — Copyright (c) 2019-2021 bloc97 — MIT License
+   текст лицензии: Licenses\ANIME4K_LICENSE.txt
+   https://github.com/bloc97/Anime4K
+
+8. Данные о визуальных новеллах — VNDB.org (https://vndb.org), получаемые через официальный API
+   (https://api.vndb.org/kana). Данные VNDB распространяются на условиях Open Database License (ODbL) /
+   условий использования VNDB; Fluo только кэширует их локально для личного использования.
+
+Используемые системные компоненты Windows (не распространяются с программой):
+d3d11.dll, dxgi.dll, d3dcompiler_47.dll, Magnification.dll, Windows Graphics Capture, WIC.

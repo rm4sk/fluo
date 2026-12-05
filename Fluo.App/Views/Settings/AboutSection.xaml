@@ -1,0 +1,145 @@
+<UserControl x:Class="Fluo.App.Views.SettingsSections.AboutSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Fluo.App.Controls"
+             xmlns:vm="clr-namespace:Fluo.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Fluo;component/Views/Settings/SettingsStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- ===================== Статистика ===================== -->
+        <StackPanel Tag="sec:stats">
+            <StackPanel Style="{StaticResource SecHeader}">
+                <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE9D2;" Style="{StaticResource SecIconText}"/></Border>
+                <StackPanel>
+                    <TextBlock Text="Статистика" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Что показывать на странице статистики" Style="{StaticResource SecSub}"/>
+                </StackPanel>
+            </StackPanel>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <c:SettingRow Title="Количество жанров в топе" Description="Сколько жанров показывать в диаграммах «Популярные жанры» и «Часы по жанрам»." BorderThickness="0">
+                        <c:NumberBox Value="{Binding StatsTopGenres}" Minimum="3" Maximum="30" Width="100"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Период диаграммы по месяцам">
+                        <c:NumberBox Value="{Binding StatsMonths}" Minimum="3" Maximum="36" Suffix="мес."/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Учитывать скрытые игры" Description="Включать в статистику игры, скрытые из библиотеки.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding StatsIncludeHidden}"/>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===================== Данные и о программе ===================== -->
+        <StackPanel Tag="sec:about">
+            <StackPanel Style="{StaticResource SecHeader}">
+                <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE946;" Style="{StaticResource SecIconText}"/></Border>
+                <StackPanel>
+                    <TextBlock Text="Данные и о программе" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Где хранятся данные, журналы, версия и лицензии" Style="{StaticResource SecSub}"/>
+                </StackPanel>
+            </StackPanel>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <c:SettingRow Title="Папка данных" Description="{Binding DataFolder}" BorderThickness="0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" ToolTip="Скопировать путь" Command="{Binding CopyDataPathCommand}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Открыть" Margin="4,0,0,0" Command="{Binding OpenDataFolderCommand}"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Description="{Binding PortableText}">
+                        <c:SettingRow.Title>Портативный режим</c:SettingRow.Title>
+                        <Border CornerRadius="6" Padding="9,3" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource ChipBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPortable}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="11.5" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="выключен"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPortable}" Value="True">
+                                                <Setter Property="Text" Value="включён"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Папка программы" Description="{Binding AppFolder}">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Открыть" Command="{Binding OpenAppFolderCommand}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Журналы" Description="{Binding LogsFolder, StringFormat='{}{0} · хранятся 14 дней. Пригодятся при поиске причины ошибки.'}">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Открыть" Command="{Binding OpenLogsFolderCommand}"/>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+
+            <!-- О программе -->
+            <Border Style="{StaticResource SetCard}" Padding="20,18">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource BrandBrush}">
+                            <TextBlock Text="f" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="30" Foreground="#0D0F15"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0"/>
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Version}" Style="{StaticResource H2}"/>
+                            <TextBlock Text="Библиотека визуальных новелл с интеграцией VNDB, учётом времени и встроенным масштабированием" Style="{StaticResource Hint}"/>
+                            <TextBlock Text="{Binding RuntimeInfo}" Style="{StaticResource Hint}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Style="{StaticResource NoteBox}" Margin="0,16,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconTextButton}" Tag="&#xE8A7;" Content="vndb.org" Command="{Binding OpenVndbCommand}" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       Text="Метаданные визуальных новелл предоставлены VNDB.org — открытой базой данных визуальных новелл. Fluo не связан с VNDB официально."/>
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock Text="СТОРОННИЕ КОМПОНЕНТЫ И ЛИЦЕНЗИИ" Style="{StaticResource CardLabel}" Margin="0,20,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Licenses}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:LicenseInfo}">
+                                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Hint}"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{DynamicResource ChipBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center" Margin="12,0,6,0">
+                                            <TextBlock Text="{Binding License}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"/>
+                                        </Border>
+                                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="{Binding Url}" Width="32" Height="30" FontSize="12"
+                                                Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Url}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

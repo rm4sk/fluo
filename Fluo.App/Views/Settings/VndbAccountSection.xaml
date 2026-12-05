@@ -1,0 +1,246 @@
+<UserControl x:Class="Fluo.App.Views.SettingsSections.VndbAccountSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Fluo.App.Controls"
+             xmlns:vm="clr-namespace:Fluo.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Fluo;component/Views/Settings/SettingsStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="InfoLabel" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                <Setter Property="FontSize" Value="12.5"/>
+                <Setter Property="Margin" Value="0,3,16,3"/>
+            </Style>
+            <Style x:Key="InfoValue" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="FontSize" Value="12.5"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="0,3,0,3"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- ===================== Аккаунт VNDB ===================== -->
+        <StackPanel Tag="sec:vndbaccount">
+            <StackPanel Style="{StaticResource SecHeader}">
+                <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE77B;" Style="{StaticResource SecIconText}"/></Border>
+                <StackPanel>
+                    <TextBlock Text="Аккаунт VNDB" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Личный список VNDB автоматически отражает статусы, оценки и Notes из лаунчера" Style="{StaticResource SecSub}"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Подключение -->
+            <Border Style="{StaticResource SetCard}" Padding="20,14">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE8D7;" Content="Подключить аккаунт" Command="{Binding ConnectVndbCommand}"
+                                    Visibility="{Binding VndbNotConnected, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE72C;" Content="Авторизоваться заново" Command="{Binding ConnectVndbCommand}"
+                                    Visibility="{Binding VndbConnected, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE8D8;" Content="Отключить" Command="{Binding DisconnectVndbCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding VndbHasAccount, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Пользователь" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding VndbUsername}" Style="{StaticResource InfoValue}"/>
+                            <TextBlock Grid.Row="1" Text="ID аккаунта" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding VndbUserIdText}" Style="{StaticResource InfoValue}"/>
+                            <TextBlock Grid.Row="2" Text="Статус подключения" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding VndbConnectionText}" Style="{StaticResource InfoValue}" Foreground="{Binding VndbConnectionBrush}"/>
+                            <TextBlock Grid.Row="3" Text="Разрешения токена" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding VndbPermissionsText}" Style="{StaticResource InfoValue}"/>
+                            <TextBlock Grid.Row="4" Text="Последняя синхронизация" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding VndbLastSyncText}" Style="{StaticResource InfoValue}"/>
+                            <TextBlock Grid.Row="5" Text="Последняя проверка VNDB" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding VndbLastCheckText}" Style="{StaticResource InfoValue}"/>
+                            <TextBlock Grid.Row="6" Text="Автоматическая синхронизация" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding VndbAutoSyncText}" Style="{StaticResource InfoValue}"/>
+                        </Grid>
+                    </DockPanel>
+
+                    <Border Style="{StaticResource NoteBox}" Margin="0,12,0,0" Visibility="{Binding VndbNotConnected, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Подключение выполняется через официальный механизм авторизации VNDB API v2 — личный токен с разрешениями listread (чтение списка) и listwrite (изменение списка). Пароль от VNDB не нужен и не запрашивается."/>
+                    </Border>
+
+                    <Border Style="{StaticResource NoteBox}" Margin="0,12,0,0" BorderBrush="{DynamicResource AccentBrush}"
+                            Visibility="{Binding VndbNeedsInitialSync, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource AccentIconTextButton}" Tag="&#xE895;" Content="Первичная синхронизация…"
+                                    Command="{Binding InitialVndbSyncCommand}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                       Text="Перед автоматической синхронизацией нужно сопоставить библиотеку с вашим списком VNDB: Fluo покажет, какие статусы, оценки и Notes различаются, и ничего не изменит без подтверждения."/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Режимы и поля синхронизации -->
+            <Border Style="{StaticResource SetCard}" IsEnabled="{Binding VndbHasAccount}">
+                <StackPanel>
+                    <c:SettingRow Title="Автоматическая синхронизация" BorderThickness="0"
+                                  Description="Каждое изменение в лаунчере сначала сохраняется локально, затем ставится в очередь и отправляется в VNDB. Без интернета работа не блокируется — очередь отправится после восстановления соединения.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncEnabled}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Синхронизировать статусы" Description="Не начата → без статуса · Прохожу → Playing · Приостановлена и Отложена → Stalled · Пройдена → Finished · Брошена → Dropped. Статус «Не начата» снимает метку, но не удаляет запись из списка.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncStatus}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Синхронизировать оценки" Description="Оценка лаунчера 1,0–10,0 переводится в поле vote VNDB (10–100): 7,5 → 75. Удаление оценки очищает vote.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncVote}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Синхронизировать Notes" Description="Поле «Notes VNDB» на странице игры отправляется в Notes вашего списка. Локальный «Мой отзыв» — отдельная запись и не отправляется.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncNotes}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Синхронизировать при запуске лаунчера" Description="Отправить очередь и проверить изменения на сайте VNDB.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncOnStartup}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Синхронизировать при закрытии лаунчера" Description="Перед выходом отправить накопленные изменения (не дольше нескольких секунд).">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbSyncOnExit}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Проверять изменения на VNDB" Description="Как часто сверять список с сайтом. Если поле изменили на VNDB, Fluo предложит принять изменение; если оно изменено и здесь, и там — попросит выбрать версию. 0 — не проверять периодически.">
+                        <c:NumberBox Value="{Binding VndbCheckIntervalMinutes}" Minimum="0" Maximum="1440" Step="5" Suffix="мин"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Добавлять игровое время в Notes VNDB"
+                                  Description="Необязательно, выключено по умолчанию. В конец Notes добавляется одна строка с временем из лаунчера; ваш текст не изменяется. При выключении удаляется только эта строка.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbPlaytimeInNotes}"/>
+                    </c:SettingRow>
+                    <Border Style="{StaticResource NoteBox}" Margin="0,4,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Игровое время в лаунчере" FontWeight="SemiBold" FontSize="12.5"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0"
+                                       Text="Синхронизация игрового времени с VNDB не поддерживается напрямую: в VNDB API v2 (Kana) нет поля для фактического времени прохождения. Время всегда точно учитывается и хранится в лаунчере (общее время, текущая сессия, дата последнего запуска) и не отправляется в VNDB — кроме необязательной строки в Notes, если вы её включите."/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Очередь и журнал -->
+            <Border Style="{StaticResource SetCard}" Padding="20,14" Visibility="{Binding VndbHasAccount, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE895;" Content="Синхронизировать всё" Command="{Binding VndbSyncNowCommand}"
+                                    IsEnabled="{Binding VndbReady}" ToolTip="Полная ручная синхронизация: отправить очередь (включая неудачные операции) и проверить все записи на VNDB"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE72C;" Content="Повторить неудачные" Command="{Binding VndbRetryFailedCommand}" Margin="8,0,0,0"
+                                    IsEnabled="{Binding VndbReady}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE7BA;" Command="{Binding VndbShowReviewCommand}" Margin="8,0,0,0"
+                                    Visibility="{Binding VndbHasReview, Converter={StaticResource BoolToVis}}" Content="Разрешить конфликты…"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="ОЧЕРЕДЬ СИНХРОНИЗАЦИИ" Style="{StaticResource CardLabel}" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding VndbQueueSummary}" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding SyncQueue}" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SyncQueueRow}">
+                                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="200"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Game}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Field}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <StackPanel Grid.Column="3">
+                                            <TextBlock Text="{Binding State}" FontSize="12.5" Foreground="{Binding StateBrush}"/>
+                                            <TextBlock Text="{Binding Error}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <DockPanel Margin="0,18,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="Мой список на VNDB" Command="{Binding OpenVndbSiteCommand}" Padding="8,3"/>
+                            <Button Style="{StaticResource GhostButton}" Content="Очистить журнал" Command="{Binding VndbClearLogCommand}" Padding="8,3"/>
+                        </StackPanel>
+                        <TextBlock Text="ЖУРНАЛ ПОСЛЕДНИХ ОПЕРАЦИЙ" Style="{StaticResource CardLabel}" Margin="0" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                        <ItemsControl ItemsSource="{Binding SyncLog}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:SyncLogRow}">
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="70"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Time}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Operation}" FontSize="12"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Result}" FontSize="12" Foreground="{Binding ResultBrush}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="Журнал пуст." Style="{StaticResource Hint}" Visibility="{Binding SyncLog.Count, Converter={StaticResource ZeroToVis}}"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                               Text="Токен авторизации не записывается в журнал. Перед первичной синхронизацией и массовым импортом создаётся резервная копия базы (папка Backups)."/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===================== Перевод описаний ===================== -->
+        <StackPanel Tag="sec:translate">
+            <StackPanel Style="{StaticResource SecHeader}">
+                <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xF2B7;" Style="{StaticResource SecIconText}"/></Border>
+                <StackPanel>
+                    <TextBlock Text="Перевод описаний" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Машинный перевод описаний VNDB через бесплатные сервисы" Style="{StaticResource SecSub}"/>
+                </StackPanel>
+            </StackPanel>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <c:SettingRow Title="Перевод описаний" BorderThickness="0"
+                                  Description="На странице игры появится кнопка «Перевести». Переводы кэшируются: повторно один и тот же текст не отправляется.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding TranslateEnabled}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Сервис перевода" Description="{Binding TranslateServiceNote}" IsEnabled="{Binding TranslateEnabled}">
+                        <ComboBox Width="240" ItemsSource="{Binding TranslationServices}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding TranslateService}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Адрес сервера Lingva" Description="Публичный или собственный экземпляр Lingva Translate."
+                                  IsEnabled="{Binding TranslateEnabled}" Visibility="{Binding IsLingva, Converter={StaticResource BoolToVis}}">
+                        <TextBox Width="240" Text="{Binding LingvaInstance, UpdateSourceTrigger=LostFocus}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Язык перевода" IsEnabled="{Binding TranslateEnabled}">
+                        <ComboBox Width="240" ItemsSource="{Binding TranslationLanguages}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding TranslateTarget}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Переводить автоматически" Description="Показывать перевод сразу при открытии страницы игры (иначе — по кнопке)." IsEnabled="{Binding TranslateEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding TranslateAuto}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Проверить сервис" Description="{Binding TranslateTestResult}" IsEnabled="{Binding TranslateEnabled}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE768;" Content="Проверить" Command="{Binding TestTranslateCommand}"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Кэш переводов" Description="{Binding TranslationCacheText}">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE74D;" Content="Очистить" Command="{Binding ClearTranslationCacheCommand}"/>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

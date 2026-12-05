@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fluo.Core", "Fluo.Core\Fluo.Core.csproj", "{BFDDC57B-37C0-4855-955F-423DF30D9E96}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fluo.App", "Fluo.App\Fluo.App.csproj", "{6B0730E3-2970-44FB-871D-447EDAD18E57}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fluo.Upscaler", "Fluo.Upscaler\Fluo.Upscaler.csproj", "{C397D318-E510-4007-BA29-07668669519A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BFDDC57B-37C0-4855-955F-423DF30D9E96}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BFDDC57B-37C0-4855-955F-423DF30D9E96}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BFDDC57B-37C0-4855-955F-423DF30D9E96}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BFDDC57B-37C0-4855-955F-423DF30D9E96}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B0730E3-2970-44FB-871D-447EDAD18E57}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B0730E3-2970-44FB-871D-447EDAD18E57}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B0730E3-2970-44FB-871D-447EDAD18E57}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B0730E3-2970-44FB-871D-447EDAD18E57}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C397D318-E510-4007-BA29-07668669519A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C397D318-E510-4007-BA29-07668669519A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C397D318-E510-4007-BA29-07668669519A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C397D318-E510-4007-BA29-07668669519A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

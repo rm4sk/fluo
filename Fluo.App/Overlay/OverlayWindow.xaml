@@ -1,0 +1,220 @@
+<Window x:Class="Fluo.App.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Fluo Overlay" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight" FontFamily="{StaticResource UiFont}" FontSize="12.5" UseLayoutRounding="True">
+    <Window.Resources>
+        <LinearGradientBrush x:Key="OvBrand" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#3DE6C0" Offset="0"/>
+            <GradientStop Color="#8B7BFF" Offset="1"/>
+        </LinearGradientBrush>
+        <Style x:Key="OvButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#E8EAF2"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#55FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="OvDanger" TargetType="Button" BasedOn="{StaticResource OvButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#CCE5395B"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="OvSep" TargetType="Border">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Margin" Value="4,7"/>
+            <Setter Property="Background" Value="#33FFFFFF"/>
+        </Style>
+        <Style x:Key="OvText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E8EAF2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Margin="6">
+        <!-- Свёрнутое состояние: тонкая полоска-«ручка» -->
+        <Border x:Name="Handle" Width="86" Height="8" CornerRadius="4" Background="#998B7BFF" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+
+        <!-- Развёрнутая панель -->
+        <Border x:Name="Bar" CornerRadius="12" Background="#E6141823" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="6,3">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.45"/>
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+                <!-- Перетаскивание -->
+                <Border x:Name="Grip" Width="18" Background="Transparent" Cursor="SizeAll" MouseLeftButtonDown="OnGripDown" ToolTip="Переместить оверлей">
+                    <TextBlock Text="&#xE76F;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#80FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Ellipse Width="7" Height="7" Margin="4,0,6,0" VerticalAlignment="Center" Fill="{StaticResource OvBrand}"/>
+
+                <!-- Upscale -->
+                <Button x:Name="UpscaleBtn" Command="{Binding ToggleUpscaleCommand}" Width="Auto" Padding="8,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource OvButton}">
+                            <Setter Property="Width" Value="Auto"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsUpscaling}" Value="True">
+                                    <Setter Property="Foreground" Value="#3DE6C0"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.ToolTip>
+                        <TextBlock Text="Включить / выключить масштабирование (Upscale)"/>
+                    </Button.ToolTip>
+                    <StackPanel Orientation="Horizontal" Margin="6,0">
+                        <TextBlock x:Name="UpIcon" Text="&#xE740;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="UpText" Text="Upscale" FontFamily="{StaticResource UiFont}" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- Алгоритм -->
+                <Button x:Name="AlgoBtn" Style="{StaticResource OvButton}" Width="Auto" Click="OnAlgoClick" ToolTip="Алгоритм и параметры масштабирования">
+                    <StackPanel Orientation="Horizontal" Margin="8,0">
+                        <TextBlock Text="{Binding AlgorithmName}" FontFamily="{StaticResource UiFont}" FontSize="12" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Border Style="{StaticResource OvSep}"/>
+                <Button Style="{StaticResource OvButton}" Content="&#xE722;" Command="{Binding ScreenshotCommand}" ToolTip="Скриншот"/>
+                <Button Style="{StaticResource OvButton}" Content="&#xE921;" Command="{Binding MinimizeCommand}" ToolTip="Свернуть игру"/>
+                <Button Style="{StaticResource OvDanger}" Content="&#xE8BB;" Command="{Binding CloseGameCommand}" ToolTip="Закрыть игру (штатно)"/>
+                <Border Style="{StaticResource OvSep}"/>
+                <Button x:Name="PinBtn" Command="{Binding TogglePinCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource OvButton}">
+                            <Setter Property="Content" Value="&#xE718;"/>
+                            <Setter Property="ToolTip" Value="Закрепить оверлей (не скрывать и не двигать)"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                    <Setter Property="Content" Value="&#xE840;"/>
+                                    <Setter Property="Foreground" Value="#8B7BFF"/>
+                                    <Setter Property="ToolTip" Value="Оверлей закреплён. Нажмите, чтобы разрешить автоскрытие и перемещение"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <!-- FPS -->
+                <Border x:Name="FpsBox" Margin="4,0" Padding="8,2" CornerRadius="6" Background="#22FFFFFF" VerticalAlignment="Center"
+                        Visibility="{Binding ShowFps, Converter={StaticResource BoolToVis}}" ToolTip="{Binding FpsTooltip}" MouseLeftButtonDown="OnFpsClick">
+                    <TextBlock x:Name="FpsText" Style="{StaticResource OvText}" FontFamily="Consolas" FontSize="11.5"/>
+                </Border>
+
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource OvText}" Foreground="#FFC857" Margin="4,0" FontSize="11.5"
+                           Visibility="{Binding StatusText, Converter={StaticResource StrToVis}}"/>
+
+                <Button Style="{StaticResource OvButton}" Content="&#xE713;" Click="OnAlgoClick" ToolTip="Настройки масштабирования"/>
+                <Button Style="{StaticResource OvButton}" Content="&#xE738;" Command="{Binding HideOverlayCommand}" ToolTip="Скрыть оверлей (вернуть — горячей клавишей)"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Быстрые настройки масштабирования -->
+        <Popup x:Name="AlgoPopup" PlacementTarget="{Binding ElementName=Bar}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border CornerRadius="12" Background="#F2141823" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="14" Width="330">
+                <StackPanel>
+                    <TextBlock Text="Алгоритм" Foreground="#A3AAC0" FontSize="11.5" Margin="0,0,0,6"/>
+                    <ItemsControl ItemsSource="{Binding Algorithms}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton GroupName="algo" Tag="{Binding Id}" Checked="OnAlgoChecked" Loaded="OnAlgoRadioLoaded" IsEnabled="{Binding Available}"
+                                             Focusable="False" Cursor="Hand" Margin="0,1" ToolTip="{Binding Description}">
+                                    <RadioButton.Template>
+                                        <ControlTemplate TargetType="RadioButton">
+                                            <Border x:Name="Bd" CornerRadius="6" Padding="10,6" Background="Transparent">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="Ck" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="#3DE6C0" Visibility="Hidden" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Name}" Foreground="#E8EAF2"/>
+                                                </DockPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Ck" Property="Visibility" Value="Visible"/>
+                                                    <Setter TargetName="Bd" Property="Background" Value="#338B7BFF"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Opacity" Value="0.4"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </RadioButton.Template>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Visibility="{Binding IsFsr, Converter={StaticResource BoolToVis}}" Margin="0,10,0,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Sharpness, StringFormat={}{0:0.00}}" Foreground="#E8EAF2"/>
+                            <TextBlock Text="Резкость (RCAS)" Foreground="#A3AAC0" FontSize="11.5"/>
+                        </DockPanel>
+                        <Slider Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding Sharpness, Delay=250}" Focusable="False"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Режим отображения" Foreground="#A3AAC0" FontSize="11.5" Margin="0,10,0,6"/>
+                    <ComboBox x:Name="ModeBox" Focusable="False" SelectionChanged="OnModeChanged" DisplayMemberPath="Name"/>
+
+                    <TextBlock Text="Профиль" Foreground="#A3AAC0" FontSize="11.5" Margin="0,10,0,6"/>
+                    <ComboBox x:Name="ProfileBox" Focusable="False" SelectionChanged="OnProfileChanged" DisplayMemberPath="Name"/>
+
+                    <DockPanel Margin="0,10,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding OverlayOpacity, StringFormat={}{0:P0}}" Foreground="#E8EAF2"/>
+                        <TextBlock Text="Прозрачность оверлея" Foreground="#A3AAC0" FontSize="11.5"/>
+                    </DockPanel>
+                    <Slider Minimum="0.3" Maximum="1" Value="{Binding OverlayOpacity}" Focusable="False"/>
+
+                    <TextBlock Text="{Binding ScaleInfo}" Foreground="#6B7390" FontSize="11" Margin="0,8,0,0" Visibility="{Binding ScaleInfo, Converter={StaticResource StrToVis}}"/>
+
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button Content="Сохранить для этой игры" Command="{Binding SaveForGameCommand}" Focusable="False" Margin="0,0,6,6" Padding="10,5"/>
+                        <Button Content="Выбрать окно…" Command="{Binding PickWindowCommand}" Focusable="False" Margin="0,0,6,6" Padding="10,5"/>
+                        <Button Content="Показ FPS" Command="{Binding ToggleFpsCommand}" Focusable="False" Margin="0,0,6,6" Padding="10,5"/>
+                        <Button Content="Открыть в Fluo" Command="{Binding OpenSettingsCommand}" Focusable="False" Margin="0,0,6,6" Padding="10,5"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Вспышка при скриншоте -->
+        <Border x:Name="Flash" CornerRadius="12" Background="White" Opacity="0" IsHitTestVisible="False"/>
+    </Grid>
+</Window>

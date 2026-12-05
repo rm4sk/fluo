@@ -1,0 +1,169 @@
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Fluo.App.Services;
+using Fluo.Core;
+using Fluo.Core.Models;
+
+namespace Fluo.App.ViewModels;
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    public LibraryViewModel Library { get; }
+    public ToastService Toasts => AppServices.Toasts;
+    public MetadataQueue MetaQueue => AppServices.MetaQueue;
+    public GameRuntime Runtime => AppServices.Runtime;
+
+    [ObservableProperty] private object _currentPage;
+    [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private string? _scanStatus;
+    [ObservableProperty] private string _activeTab = "library";
+    [ObservableProperty] private string? _vndbSyncStatus;
+
+    private readonly Stack<object> _back = new();
+    public bool CanGoBack => _back.Count > 0;
+
+    public MainViewModel()
+    {
+        Library = new LibraryViewModel();
+        _currentPage = Library;
+        Library.OpenRequested += item => OpenGame(item.Game);
+        GameActions.OpenPageRequested += g => OpenGame(g);
+        GameActions.OpenTabRequested += (g, tab) => OpenGame(g, tab);
+        AppServices.Runtime.OpenGameRequested += g => OpenGame(g, "upscaler");
+        _vndbSyncStatus = AppServices.Sync.StatusText;
+        AppServices.Sync.Changed += () => Application.Current?.Dispatcher.BeginInvoke(() => VndbSyncStatus = AppServices.Sync.StatusText);
+        AppServices.Library.GamesChanged += () => Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            // Игра удалена — уходим со страницы
+            if (CurrentPage is GameDetailViewModel d && AppServices.Library.Find(d.Game.Id) == null) GoHome();
+        });
+    }
+
+    private void Navigate(object page)
+    {
+        if (CurrentPage is GameDetailViewModel old) old.Detach();
+        if (CurrentPage != page) _back.Push(CurrentPage);
+        if (_back.Count > 20) { var arr = _back.ToArray(); _back.Clear(); foreach (var x in arr.Take(20).Reverse()) _back.Push(x); }
+        CurrentPage = page;
+        ActiveTab = page switch { StatsViewModel => "stats", SettingsViewModel => "settings", _ => "library" };
+        OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    public void OpenGame(Game g, string? tab = null)
+    {
+        var vm = new GameDetailViewModel(g);
+        if (tab != null) vm.Tab = tab;
+        Navigate(vm);
+    }
+
+    [RelayCommand]
+    public void GoHome()
+    {
+        if (CurrentPage is GameDetailViewModel old) old.Detach();
+        _back.Clear();
+        CurrentPage = Library;
+        ActiveTab = "library";
+        OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    [RelayCommand]
+    private void GoBack()
+    {
+        if (_back.Count == 0) return;
+        if (CurrentPage is GameDetailViewModel old) old.Detach();
+        var p = _back.Pop();
+        if (p is GameDetailViewModel d)
+        {
+            if (AppServices.Library.Find(d.Game.Id) == null) { GoBack(); return; }
+            p = new GameDetailViewModel(d.Game) { Tab = d.Tab };
+        }
+        CurrentPage = p;
+        ActiveTab = p switch { StatsViewModel => "stats", SettingsViewModel => "settings", _ => "library" };
+        OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    [RelayCommand] private void ShowStats() => Navigate(new StatsViewModel());
+    [RelayCommand] private void ShowSettings() => Navigate(new SettingsViewModel());
+
+    [RelayCommand]
+    private void AddFolder()
+    {
+        var folders = Dialogs.Dialogs.PickFolders("Выберите папку (или несколько) с визуальной новеллой");
+        if (folders == null) return;
+        int added = 0;
+        Game? last = null;
+        foreach (var f in folders)
+        {
+            if (AppServices.Library.Games.Any(g => string.Equals(g.FolderPath.TrimEnd('\\'), f.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+            {
+                AppServices.Toasts.Show("Уже в библиотеке", f, ToastKind.Info);
+                continue;
+            }
+            var g = GameActions.AddFolderInteractive(f);
+            if (g != null) { added++; last = g; }
+        }
+        if (added == 1 && last != null)
+            AppServices.Toasts.Show("Игра добавлена", last.DisplayTitle + (AppServices.Settings.Current.VndbAutoIdentify ? " — поиск в VNDB…" : ""), ToastKind.Success, "Открыть", () => OpenGame(last));
+        else if (added > 1)
+            AppServices.Toasts.Show($"Добавлено игр: {added}", null, ToastKind.Success);
+    }
+
+    [RelayCommand]
+    private void AddLibraryFolder()
+    {
+        var f = Dialogs.Dialogs.PickFolder("Выберите директорию, в которой лежат папки с играми");
+        if (f == null) return;
+        AppServices.Settings.Update(s => { if (!s.ScanRoots.Contains(f, StringComparer.OrdinalIgnoreCase)) s.ScanRoots.Add(f); });
+        _ = ScanAsync(false);
+    }
+
+    [RelayCommand]
+    private Task Scan() => ScanAsync(false);
+
+    public async Task ScanAsync(bool silent)
+    {
+        if (IsScanning) return;
+        if (AppServices.Settings.Current.ScanRoots.Count == 0)
+        {
+            if (!silent)
+            {
+                if (Dialogs.Dialogs.Confirm("Нет директорий для сканирования",
+                        "Укажите директории, в которых лежат ваши визуальные новеллы (например, D:\\Visual Novels). Каждая подпапка будет распознана как игра.",
+                        "Добавить директорию"))
+                    AddLibraryFolder();
+            }
+            return;
+        }
+        IsScanning = true;
+        ScanStatus = "Сканирование…";
+        try
+        {
+            var progress = new Progress<string>(s => ScanStatus = s);
+            var (added, result) = await AppServices.Library.ScanAsync(CancellationToken.None, progress);
+            if (AppServices.Settings.Current.VndbAutoIdentify)
+                foreach (var g in added) AppServices.MetaQueue.EnqueueIdentify(g);
+            var parts = new List<string>();
+            if (added.Count > 0) parts.Add($"новых игр: {added.Count}");
+            if (result.Moved.Count > 0) parts.Add($"перемещено: {result.Moved.Count}");
+            if (result.Missing.Count > 0) parts.Add($"не найдено: {result.Missing.Count}");
+            if (result.Reappeared.Count > 0) parts.Add($"снова доступны: {result.Reappeared.Count}");
+            if (!silent || parts.Count > 0)
+                AppServices.Toasts.Show("Сканирование завершено", parts.Count > 0 ? string.Join(", ", parts) : "Изменений не найдено", ToastKind.Success);
+            foreach (var err in result.Errors.Take(3)) AppServices.Toasts.Show("Сканирование", err, ToastKind.Warning);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Сканирование", ex);
+            AppServices.Toasts.Show("Ошибка сканирования", ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            IsScanning = false;
+            ScanStatus = null;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenRunning(GameRunState st) => OpenGame(st.Game);
+}

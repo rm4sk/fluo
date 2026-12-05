@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="BgColor">#F2F3F8</Color>
+    <Color x:Key="AccentColor">#6C5CE7</Color>
+    <Color x:Key="Accent2Color">#14B8A6</Color>
+
+    <SolidColorBrush x:Key="BgBrush" Color="#F2F3F8"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#E9EBF3"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Panel2Brush" Color="#F7F8FC"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#DADDE8"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#E3E6F0"/>
+    <SolidColorBrush x:Key="PressedBrush" Color="#D6DAE8"/>
+    <SolidColorBrush x:Key="SelectedBrush" Color="#E2DDFF"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#1A1D29"/>
+    <SolidColorBrush x:Key="SubTextBrush" Color="#4F566E"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#8A90A6"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#6C5CE7"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#7D6EF0"/>
+    <SolidColorBrush x:Key="Accent2Brush" Color="#14B8A6"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#226C5CE7"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#E5395B"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#D99A06"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#0F9F8F"/>
+    <SolidColorBrush x:Key="StarBrush" Color="#F0A500"/>
+    <SolidColorBrush x:Key="ShadeBrush" Color="#CCF2F3F8"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#C3C8D8"/>
+    <SolidColorBrush x:Key="ChipBrush" Color="#E8EAF3"/>
+    <SolidColorBrush x:Key="PlaceholderBrush" Color="#E4E6F0"/>
+
+    <LinearGradientBrush x:Key="PlayBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#1CC8A8" Offset="0"/>
+        <GradientStop Color="#0EA192" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PlayHoverBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2ED8B8" Offset="0"/>
+        <GradientStop Color="#16B1A1" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrandBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#14B8A6" Offset="0"/>
+        <GradientStop Color="#6C5CE7" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardShadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00000000" Offset="0.35"/>
+        <GradientStop Color="#CC10121A" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BannerFadeBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#22F2F3F8" Offset="0"/>
+        <GradientStop Color="#99F2F3F8" Offset="0.55"/>
+        <GradientStop Color="#FFF2F3F8" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PlaceholderGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#D9D3FF" Offset="0"/>
+        <GradientStop Color="#C8F1EA" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="OverlayBgBrush" Color="#E6141823"/>
+</ResourceDictionary>
