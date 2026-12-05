@@ -32,6 +32,7 @@ Copy-Item "$src\docs\THIRD_PARTY_NOTICES.txt" $out -Force
 New-Item -ItemType Directory -Force "$out\Licenses" | Out-Null
 Copy-Item "$src\Fluo.Upscaler\Shaders\*LICENSE*.txt" "$out\Licenses" -Force -ErrorAction SilentlyContinue
 Copy-Item "$src\README.md" "$out\README.md" -Force
+Copy-Item "$src\LICENSE" "$out\LICENSE.txt" -Force
 
 Write-Host "== Portable-архив" -ForegroundColor Cyan
 $zip = Join-Path $dist "Fluo-$Version-portable.zip"
