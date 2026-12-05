@@ -66,9 +66,6 @@
     </Window.Resources>
 
     <Grid x:Name="Root" Margin="6">
-        <!-- Свёрнутое состояние: тонкая полоска-«ручка» -->
-        <Border x:Name="Handle" Width="86" Height="8" CornerRadius="4" Background="#998B7BFF" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"/>
-
         <!-- Развёрнутая панель -->
         <Border x:Name="Bar" CornerRadius="12" Background="#E6141823" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="6,3">
             <Border.Effect>

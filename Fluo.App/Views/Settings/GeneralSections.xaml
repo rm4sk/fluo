@@ -406,7 +406,7 @@
                                   Description="Компактная панель поверх окна игры: масштабирование, скриншот, свернуть, закрыть. Положение и прозрачность задаются в профиле Upscaler.">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding OverlayEnabled}"/>
                     </c:SettingRow>
-                    <c:SettingRow Title="Автоматически скрывать" Description="Панель сворачивается, когда курсор не наведён на неё." IsEnabled="{Binding OverlayEnabled}">
+                    <c:SettingRow Title="Автоматически скрывать" Description="Панель полностью исчезает, если её не трогать. Вернуть — горячей клавишей «Показать/скрыть оверлей» (по умолчанию Ctrl+Alt+O)." IsEnabled="{Binding OverlayEnabled}">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding OverlayAutoHide}"/>
                     </c:SettingRow>
                     <c:SettingRow Title="Задержка скрытия" IsEnabled="{Binding OverlayAutoHide}">

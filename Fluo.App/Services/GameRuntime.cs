@@ -465,7 +465,11 @@ public sealed partial class GameRuntime : ObservableObject
         switch (a)
         {
             case HotkeyAction.ToggleUpscale: ToggleUpscale(st); break;
-            case HotkeyAction.ToggleOverlay: SetOverlayHidden(st, !st.OverlayHiddenByUser); break;
+            case HotkeyAction.ToggleOverlay:
+                // Панель, убранная автоскрытием, по горячей клавише показывается (а не «скрывается ещё раз»)
+                if (!st.OverlayHiddenByUser && _overlays.TryGetValue(st.Game.Id, out var ov) && ov.IsAutoHidden) ov.ForceShow();
+                else SetOverlayHidden(st, !st.OverlayHiddenByUser);
+                break;
             case HotkeyAction.MinimizeGame: Minimize(st); break;
             case HotkeyAction.RestoreGame: Restore(st); break;
             case HotkeyAction.Screenshot: _ = TakeScreenshotAsync(st, "hotkey"); break;

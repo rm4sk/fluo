@@ -15,7 +15,8 @@ namespace Fluo.App.Overlay;
 /// <summary>
 /// Плавающий оверлей поверх игры. Не активируется (WS_EX_NOACTIVATE) — фокус и ввод остаются у игры,
 /// исключён из захвата экрана (WDA_EXCLUDEFROMCAPTURE) — не попадает на скриншоты и в масштабированное изображение.
-/// Показывается только когда игра на переднем плане; автоматически сворачивается в тонкую полоску.
+/// Показывается только когда игра на переднем плане; при автоскрытии исчезает полностью
+/// (без полоски и без раскрытия при наведении) и возвращается горячей клавишей «Показать/скрыть оверлей».
 /// </summary>
 public partial class OverlayWindow : Window
 {
@@ -158,13 +159,13 @@ public partial class OverlayWindow : Window
             // Автоскрытие
             Win32.GetCursorPos(out var cur);
             Win32.GetWindowRect(_hwnd, out var me);
-            var hot = Inflate(me, _collapsed ? 70 : 14, _collapsed ? 14 : 14);
-            bool hover = cur.X >= hot.Left && cur.X <= hot.Right && cur.Y >= hot.Top && cur.Y <= hot.Bottom;
+            var hot = Inflate(me, 14, 14);
+            bool hover = !_collapsed && cur.X >= hot.Left && cur.X <= hot.Right && cur.Y >= hot.Top && cur.Y <= hot.Bottom;
             if (hover) _lastHover = DateTime.UtcNow;
             Bar.Opacity = hover || AlgoPopup.IsOpen ? 1.0 : _st.OverlayOpacity;
             var s = AppServices.Settings.Current;
-            if (_collapsed && hover) Expand();
-            else if (!_collapsed && !_st.IsPinned && s.OverlayAutoHide && !AlgoPopup.IsOpen && !_dragging &&
+            // Скрытая панель при наведении не появляется — только горячей клавишей
+            if (!_collapsed && !_st.IsPinned && s.OverlayAutoHide && !AlgoPopup.IsOpen && !_dragging &&
                      (DateTime.UtcNow - _lastHover).TotalSeconds > Math.Max(1, s.OverlayAutoHideSeconds))
                 Collapse();
 
@@ -188,14 +189,16 @@ public partial class OverlayWindow : Window
         _collapsed = true;
         AlgoPopup.IsOpen = false;
         Bar.Visibility = Visibility.Collapsed;
-        Handle.Visibility = Visibility.Visible;
+        PushExclusionRect();
     }
+
+    /// <summary>Панель скрыта автоскрытием (окно оверлея есть, но ничего не показывает).</summary>
+    public bool IsAutoHidden => _collapsed && _shown;
 
     private void Expand()
     {
         if (!_collapsed) return;
         _collapsed = false;
-        Handle.Visibility = Visibility.Collapsed;
         Bar.Visibility = Visibility.Visible;
         _lastHover = DateTime.UtcNow;
     }
@@ -240,10 +243,11 @@ public partial class OverlayWindow : Window
     {
         if (!(_st.IsUpscaling || _st.IsUpscaleStarting)) return;
         Win32.RECT r = default;
-        if (!clear && _shown && _hwnd != IntPtr.Zero)
+        // Скрытая панель не освобождает курсор — вся область изображения остаётся у игры
+        if (!clear && _shown && !_collapsed && _hwnd != IntPtr.Zero)
         {
             Win32.GetWindowRect(_hwnd, out var me);
-            r = _collapsed ? Inflate(me, 70, 10) : Inflate(me, 6, 6);
+            r = Inflate(me, 6, 6);
         }
         if (r.Left == _lastExclusion.Left && r.Top == _lastExclusion.Top && r.Right == _lastExclusion.Right && r.Bottom == _lastExclusion.Bottom) return;
         _lastExclusion = r;

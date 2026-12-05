@@ -665,6 +665,10 @@
     <!-- ===== ToolTip ===== -->
     <Style TargetType="ToolTip">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <!-- Подсказка наследует шрифт кнопки; у кнопок-иконок это шрифт значков без кириллицы (на Windows 10 — «квадраты») -->
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="HasDropShadow" Value="True"/>
         <Setter Property="Template">
