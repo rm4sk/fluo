@@ -2,7 +2,8 @@
 # Запускать ПОСЛЕ build.ps1. База — portable-архив прошлой версии из dist.
 #   powershell -ExecutionPolicy Bypass -File make-patch.ps1 -Version 1.2.0 -BaseVersion 1.1.1 -Iscc <путь к ISCC.exe>
 # Результат в dist:
-#   Fluo-<Version>-update-portable.zip — распаковать поверх папки portable-версии;
+#   Fluo-<Version>-update-from-<BaseVersion>.zip — распаковать поверх папки portable-версии
+#   (без слова «portable» в имени: встроенная проверка обновлений выбирает zip по этому слову);
 #   Fluo-<Version>-Update.exe          — маленький установщик поверх установленной версии.
 param(
     [Parameter(Mandatory)] [string]$Version,
@@ -55,7 +56,7 @@ Portable-версия:
 "@
 Set-Content (Join-Path $work "files\Как обновить.txt") $readme -Encoding UTF8
 
-$zip = Join-Path $dist "Fluo-$Version-update-portable.zip"
+$zip = Join-Path $dist "Fluo-$Version-update-from-$BaseVersion.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $work "files\*") -DestinationPath $zip -CompressionLevel Optimal
 Write-Host "Архив: $zip" -ForegroundColor Green

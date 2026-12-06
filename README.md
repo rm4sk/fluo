@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File src\build.ps1 -Iscc "C:\Program Files (
 powershell -ExecutionPolicy Bypass -File src\make-patch.ps1 -Version 1.2.0 -BaseVersion 1.1.1 -Iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ```
 
-Получаются `Fluo-<версия>-update-portable.zip` (распаковать поверх portable-папки) и `Fluo-<версия>-Update.exe`
+Получаются `Fluo-<версия>-update-from-<прошлая>.zip` (распаковать поверх portable-папки) и `Fluo-<версия>-Update.exe`
 (ставится поверх установленной программы; данные пользователя не затрагиваются).
 
 ## Хранение данных
@@ -77,4 +77,6 @@ powershell -ExecutionPolicy Bypass -File src\make-patch.ps1 -Version 1.2.0 -Base
 * Окна игр, запущенных с правами администратора, нельзя захватить/закрыть из обычного процесса (ограничение UIPI).
 * FPS игры измеряется по частоте новых кадров захвата и доступен только при включённом масштабировании;
   без масштабирования показывается только частота монитора (выдуманные значения не показываются).
+* Эмуляция японской и русской локали работает через внешние Locale Emulator (x86), Locale Remulator и Ntleas — они не входят в состав Fluo,
+  пользователь устанавливает их сам, либо Fluo берёт копии из папки установленной LunaTranslator (`files\Locale`). Работает только для запуска `.exe`; аргументы игры в Ntleas не передаются.
 * Жанров как отдельного поля в VNDB нет — они выводятся из тегов-тем (по фиксированному списку ID тегов).

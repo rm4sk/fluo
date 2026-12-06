@@ -13,7 +13,7 @@ public sealed partial class Database
     public string FilePath { get; }
 
     /// <summary>Текущая версия схемы. При изменении схемы добавляйте новую миграцию в Migrations.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     /// <summary>Вызывается после каждого UpdateGame (используется синхронизацией VNDB для обнаружения локальных изменений).</summary>
     public event Action<Models.Game>? GameSaved;
@@ -153,6 +153,12 @@ public sealed partial class Database
                 operation TEXT NOT NULL, fields TEXT, result TEXT NOT NULL, message TEXT)",
             "CREATE INDEX ix_vndb_sync_log_time ON vndb_sync_log(time_utc)",
             "CREATE TABLE translations(key TEXT PRIMARY KEY, service TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, created_utc TEXT NOT NULL)",
+        },
+        // v3 — запуск с эмуляцией локали: японской или русской (Fluo 1.4)
+        new[]
+        {
+            "ALTER TABLE games ADD COLUMN locale_method INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE games ADD COLUMN locale TEXT",
         },
     };
 

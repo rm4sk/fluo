@@ -418,6 +418,71 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool SetPlayingStatusOnFirstLaunch { get => S.SetPlayingStatusOnFirstLaunch; set => Set(S.SetPlayingStatusOnFirstLaunch, value, s => s.SetPlayingStatusOnFirstLaunch = value); }
     public bool ConfirmForceKill { get => S.ConfirmForceKill; set => Set(S.ConfirmForceKill, value, s => s.ConfirmForceKill = value); }
 
+    // Эмуляция локали (японская / русская): программы эмуляции
+    private static string ToolStatus(Fluo.Core.Launch.LocaleTool? t, string? configured, string exe = "") =>
+        t != null ? $"{t.ExePath} ({t.Source})"
+        : string.IsNullOrWhiteSpace(configured) ? $"Не найден — если программа установлена, укажите {exe} вручную"
+        : $"Не найден по указанному пути: {configured}";
+    public string LocaleEmulatorStatus => ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleEmulator(S.LocaleEmulatorPath), S.LocaleEmulatorPath, "LEProc.exe");
+    public string LocaleRemulatorStatus => ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleRemulator(S.LocaleRemulatorPath), S.LocaleRemulatorPath, "LRProc.exe");
+    public string NtleasStatus => string.IsNullOrWhiteSpace(S.NtleasPath) ? "Не указан (Ntleas не устанавливается в систему — укажите ntleas.exe или папку с x86 / x64)"
+        : ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindNtleas(S.NtleasPath, false) ?? Fluo.Core.Launch.LocaleEmulation.FindNtleas(S.NtleasPath, true), S.NtleasPath);
+    public bool HasLocaleEmulatorPath => !string.IsNullOrWhiteSpace(S.LocaleEmulatorPath);
+    public bool HasLocaleRemulatorPath => !string.IsNullOrWhiteSpace(S.LocaleRemulatorPath);
+    public bool HasNtleasPath => !string.IsNullOrWhiteSpace(S.NtleasPath);
+    private static string? NtArgs(string? value, Fluo.Core.Launch.LocaleSpec l) =>
+        string.IsNullOrWhiteSpace(value) || value.Trim() == l.DefaultNtleasArgs ? null : value.Trim();
+    public string NtleasArgs
+    {
+        get => S.NtleasArgs ?? Fluo.Core.Launch.LocaleEmulation.Japanese.DefaultNtleasArgs;
+        set { var v = NtArgs(value, Fluo.Core.Launch.LocaleEmulation.Japanese); Set(S.NtleasArgs, v, s => s.NtleasArgs = v); }
+    }
+    public string NtleasArgsRu
+    {
+        get => S.NtleasArgsRu ?? Fluo.Core.Launch.LocaleEmulation.Russian.DefaultNtleasArgs;
+        set { var v = NtArgs(value, Fluo.Core.Launch.LocaleEmulation.Russian); Set(S.NtleasArgsRu, v, s => s.NtleasArgsRu = v); }
+    }
+
+    private void RefreshLocaleTools()
+    {
+        foreach (var n in new[] { nameof(LocaleEmulatorStatus), nameof(LocaleRemulatorStatus), nameof(NtleasStatus),
+                                  nameof(HasLocaleEmulatorPath), nameof(HasLocaleRemulatorPath), nameof(HasNtleasPath) })
+            OnPropertyChanged(n);
+    }
+
+    private void SetToolPath(Action<AppSettings> apply)
+    {
+        apply(S);
+        ScheduleSave();
+        RefreshLocaleTools();
+    }
+
+    [RelayCommand]
+    private void BrowseLocaleEmulator()
+    {
+        var f = Dialogs.Dialogs.PickFile("Locale Emulator — LEProc.exe", "LEProc.exe|LEProc.exe|Программы|*.exe");
+        if (f != null) SetToolPath(s => s.LocaleEmulatorPath = f);
+    }
+
+    [RelayCommand]
+    private void BrowseLocaleRemulator()
+    {
+        var f = Dialogs.Dialogs.PickFile("Locale Remulator — LRProc.exe", "LRProc.exe|LRProc.exe|Программы|*.exe");
+        if (f != null) SetToolPath(s => s.LocaleRemulatorPath = f);
+    }
+
+    [RelayCommand]
+    private void BrowseNtleas()
+    {
+        var f = Dialogs.Dialogs.PickFolder("Папка Ntleas (с подпапками x86 и x64)");
+        if (f != null) SetToolPath(s => s.NtleasPath = f);
+    }
+
+    [RelayCommand] private void ResetLocaleEmulator() => SetToolPath(s => s.LocaleEmulatorPath = null);
+    [RelayCommand] private void ResetLocaleRemulator() => SetToolPath(s => s.LocaleRemulatorPath = null);
+    [RelayCommand] private void ResetNtleas() => SetToolPath(s => s.NtleasPath = null);
+    [RelayCommand] private void RecheckLocaleTools() => RefreshLocaleTools();
+
     // ======================= Учёт времени =======================
     public bool CountOnlyWhenForeground { get => S.CountOnlyWhenForeground; set => Set(S.CountOnlyWhenForeground, value, s => s.CountOnlyWhenForeground = value); }
     public int IdleTimeoutMinutes { get => S.IdleTimeoutMinutes; set => Set(S.IdleTimeoutMinutes, Math.Clamp(value, 0, 60), s => s.IdleTimeoutMinutes = Math.Clamp(value, 0, 60)); }

@@ -2,6 +2,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluo.App.Services;
+using Fluo.Core.Launch;
 using Fluo.Core.Library;
 using Fluo.Core.Models;
 
@@ -21,6 +22,18 @@ public static class Opt
         new Opt<OverlayPosition>(OverlayPosition.TopRight, "Сверху справа"), new Opt<OverlayPosition>(OverlayPosition.BottomCenter, "Снизу по центру"),
         new Opt<OverlayPosition>(OverlayPosition.Custom, "Как перемещено вручную"),
     };
+
+    public static readonly IReadOnlyList<Opt<LocaleMethod>> LocaleMethods = new[]
+    {
+        new Opt<LocaleMethod>(LocaleMethod.Off, "Выключена — системная локаль"),
+        new Opt<LocaleMethod>(LocaleMethod.Auto, "Автоматически (LE для x86, LR для x64)"),
+        new Opt<LocaleMethod>(LocaleMethod.LocaleEmulator, "Locale Emulator (только 32-битные игры)"),
+        new Opt<LocaleMethod>(LocaleMethod.LocaleRemulator, "Locale Remulator"),
+        new Opt<LocaleMethod>(LocaleMethod.Ntleas, "Ntleas"),
+    };
+
+    public static readonly IReadOnlyList<Opt<string>> Locales =
+        LocaleEmulation.All.Select(l => new Opt<string>(l.Culture, $"{l.Name} ({l.Culture}, кодовая страница {l.CodePage})")).ToList();
 }
 
 /// <summary>Редактор настроек запуска игры (вкладка «Настройки» на странице игры).</summary>
@@ -35,6 +48,13 @@ public sealed partial class LaunchSettingsModel : ObservableObject
     [ObservableProperty] private string? _wrapperPath;
     [ObservableProperty] private string? _wrapperArgs;
     [ObservableProperty] private string? _extraProcesses;
+    [ObservableProperty] private LocaleMethod _localeMethod;
+    [ObservableProperty] private string _locale = LocaleEmulation.Japanese.Culture;
+    public IReadOnlyList<Opt<string>> Locales => Opt.Locales;
+    public bool LocaleEnabled => LocaleMethod != LocaleMethod.Off;
+    [ObservableProperty] private string? _localeInfo;
+    [ObservableProperty] private bool _localeInfoIsWarning;
+    public IReadOnlyList<Opt<LocaleMethod>> LocaleMethods => Opt.LocaleMethods;
     [ObservableProperty] private List<ExeCandidate> _candidates = new();
     [ObservableProperty] private string _engine = "";
     [ObservableProperty] private string? _exeWarning;
@@ -54,16 +74,52 @@ public sealed partial class LaunchSettingsModel : ObservableObject
         WrapperPath = _g.WrapperPath;
         WrapperArgs = _g.WrapperArgs;
         ExtraProcesses = _g.ExtraProcessNames;
+        LocaleMethod = _g.LocaleMethod;
+        Locale = LocaleEmulation.Get(_g.Locale).Culture;
         Engine = _g.Engine ?? "Неизвестно";
         Validate();
     }
 
     partial void OnExePathChanged(string? value) => Validate();
+    partial void OnLocaleMethodChanged(LocaleMethod value) { OnPropertyChanged(nameof(LocaleEnabled)); UpdateLocaleInfo(); }
+    partial void OnLocaleChanged(string value) => UpdateLocaleInfo();
+    partial void OnWrapperPathChanged(string? value) => UpdateLocaleInfo();
+
+    /// <summary>Подсказка под выбором локали: разрядность игры и какая программа будет использована.</summary>
+    private void UpdateLocaleInfo()
+    {
+        LocaleInfoIsWarning = false;
+        if (LocaleMethod == LocaleMethod.Off) { LocaleInfo = null; return; }
+        if (string.IsNullOrWhiteSpace(ExePath) || !File.Exists(ExePath)) { LocaleInfo = null; return; }
+        if (!string.Equals(Path.GetExtension(ExePath), ".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            LocaleInfo = "Эмуляция локали работает только с .exe-файлом игры.";
+            LocaleInfoIsWarning = true;
+            return;
+        }
+        var s = AppServices.Settings.Current;
+        var paths = new LocaleToolPaths { LocaleEmulator = s.LocaleEmulatorPath, LocaleRemulator = s.LocaleRemulatorPath, Ntleas = s.NtleasPath };
+        var spec = LocaleEmulation.Get(Locale);
+        var bits = LocaleEmulation.GetBitness(ExePath!);
+        try
+        {
+            var l = LocaleEmulation.Build(LocaleMethod, spec, ExePath!, null, paths, dryRun: true);
+            LocaleInfo = $"Игра {LocaleEmulation.BitnessName(bits)} — запуск с локалью {spec.Culture} через {l.ToolName}.";
+        }
+        catch (GameLaunchException ex)
+        {
+            LocaleInfo = ex.Message.Contains(LocaleEmulation.BitnessName(bits)) ? ex.Message : $"Игра {LocaleEmulation.BitnessName(bits)}. " + ex.Message;
+            LocaleInfoIsWarning = true;
+        }
+        if (!string.IsNullOrWhiteSpace(WrapperPath) && !LocaleInfoIsWarning)
+            LocaleInfo += " Программа-обёртка при этом не используется.";
+    }
 
     private void Validate()
     {
         ExeWarning = string.IsNullOrWhiteSpace(ExePath) ? "Исполняемый файл не задан."
             : !File.Exists(ExePath) ? "Файл не найден — игра перемещена или удалена? Выберите файл заново." : null;
+        UpdateLocaleInfo();
     }
 
     [RelayCommand]
@@ -119,6 +175,8 @@ public sealed partial class LaunchSettingsModel : ObservableObject
             _g.WrapperPath = string.IsNullOrWhiteSpace(WrapperPath) ? null : WrapperPath!.Trim();
             _g.WrapperArgs = string.IsNullOrWhiteSpace(WrapperArgs) ? null : WrapperArgs!.Trim();
             _g.ExtraProcessNames = string.IsNullOrWhiteSpace(ExtraProcesses) ? null : ExtraProcesses!.Trim();
+            _g.LocaleMethod = LocaleMethod;
+            _g.Locale = LocaleEmulation.Get(Locale).Culture;
             _g.Engine = Engine;
             var exe = _g.ResolveExe();
             if (exe != null && File.Exists(exe)) _g.ExeSize = new FileInfo(exe).Length;

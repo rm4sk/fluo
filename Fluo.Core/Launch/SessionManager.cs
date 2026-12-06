@@ -38,7 +38,14 @@ public sealed class SessionManager
     public GameSession Launch(Game g)
     {
         if (_active.ContainsKey(g.Id)) throw new GameLaunchException("Эта игра уже запущена.");
-        var pid = GameSession.LaunchProcess(g);
+        var s0 = _settings.Current;
+        var pid = GameSession.LaunchProcess(g, new LocaleToolPaths
+        {
+            LocaleEmulator = s0.LocaleEmulatorPath,
+            LocaleRemulator = s0.LocaleRemulatorPath,
+            Ntleas = s0.NtleasPath,
+            NtleasArgs = new Dictionary<string, string?> { ["ja-JP"] = s0.NtleasArgs, ["ru-RU"] = s0.NtleasArgsRu },
+        });
         var sessionId = _db.StartSession(g.Id, g.ResolveExe());
         g.LastPlayedUtc = DateTime.UtcNow;
         if (g.Status == GameStatus.NotStarted && _settings.Current.SetPlayingStatusOnFirstLaunch)

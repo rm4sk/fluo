@@ -634,8 +634,31 @@
                         <TextBox Text="{Binding Args, UpdateSourceTrigger=PropertyChanged}"/>
                         <CheckBox Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Запускать от имени администратора" IsChecked="{Binding RunAsAdmin}"/>
 
+                        <TextBlock Text="Эмуляция локали" Style="{StaticResource H3}" Margin="0,22,0,0"/>
+                        <TextBlock Text="Для японских и русских игр, которые без нужной локали Windows показывают «кракозябры» вместо текста, не запускаются или падают. Системную локаль менять не нужно. Требуется установленная программа эмуляции: Locale Emulator (32-битные игры), Locale Remulator (64-битные) или Ntleas."
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Text="Способ запуска" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding LocaleMethods}" SelectedValuePath="Id" DisplayMemberPath="Name"
+                                  SelectedValue="{Binding LocaleMethod}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"/>
+                        <TextBlock Text="Локаль" Style="{StaticResource FieldLabel}" Visibility="{Binding LocaleEnabled, Converter={StaticResource BoolToVis}}"/>
+                        <ComboBox ItemsSource="{Binding Locales}" SelectedValuePath="Id" DisplayMemberPath="Name"
+                                  SelectedValue="{Binding Locale}" MaxWidth="420" HorizontalAlignment="Left" MinWidth="320"
+                                  Visibility="{Binding LocaleEnabled, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding LocaleInfo}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding LocaleInfo, Converter={StaticResource StrToVis}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LocaleInfoIsWarning}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
                         <TextBlock Text="Дополнительно" Style="{StaticResource H3}" Margin="0,22,0,0"/>
-                        <TextBlock Text="Запуск через программу-обёртку (например, Locale Emulator — LEProc.exe)" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="Запуск через программу-обёртку (не используется, если включена эмуляция локали)" Style="{StaticResource FieldLabel}"/>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Обзор…" Command="{Binding BrowseWrapperCommand}" Margin="8,0,0,0"/>
                             <TextBox Text="{Binding WrapperPath, UpdateSourceTrigger=PropertyChanged}"/>

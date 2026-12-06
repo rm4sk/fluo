@@ -74,7 +74,7 @@ public sealed class GameSession : IDisposable
     }
 
     /// <summary>Запуск процесса игры. Возвращает PID (или 0, если оболочка не вернула процесс).</summary>
-    public static uint LaunchProcess(Game g)
+    public static uint LaunchProcess(Game g, LocaleToolPaths? localeTools = null)
     {
         var exe = g.ResolveExe();
         if (string.IsNullOrWhiteSpace(exe))
@@ -85,7 +85,19 @@ public sealed class GameSession : IDisposable
         if (!Directory.Exists(wd)) wd = Path.GetDirectoryName(exe)!;
 
         var psi = new ProcessStartInfo { WorkingDirectory = wd };
-        if (!string.IsNullOrWhiteSpace(g.WrapperPath))
+        if (g.LocaleMethod != LocaleMethod.Off)
+        {
+            // Эмуляция локали: игра запускается через LEProc / LRProc / ntleas; процесс игры находится сканером по папке
+            var spec = LocaleEmulation.Get(g.Locale);
+            if (!string.IsNullOrWhiteSpace(g.WrapperPath))
+                Log.Warn($"«{g.Title}»: включена эмуляция локали — программа-обёртка {g.WrapperPath} не используется");
+            var l = LocaleEmulation.Build(g.LocaleMethod, spec, exe, g.LaunchArgs, localeTools ?? new LocaleToolPaths());
+            psi.FileName = l.FileName;
+            psi.Arguments = l.Arguments;
+            psi.UseShellExecute = true; // LEProc/LRProc сами могут запросить повышение прав
+            Log.Info($"«{g.Title}»: запуск с локалью {spec.Culture} через {l.ToolName}: {l.FileName} {l.Arguments}");
+        }
+        else if (!string.IsNullOrWhiteSpace(g.WrapperPath))
         {
             if (!File.Exists(g.WrapperPath)) throw new GameLaunchException($"Программа-обёртка не найдена:\n{g.WrapperPath}");
             psi.FileName = g.WrapperPath;

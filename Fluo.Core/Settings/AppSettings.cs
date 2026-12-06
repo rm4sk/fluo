@@ -68,6 +68,12 @@ public sealed class AppSettings
     public bool RestoreLauncherOnExit { get; set; } = true;
     public bool SetPlayingStatusOnFirstLaunch { get; set; } = true;
     public bool ConfirmForceKill { get; set; } = true;
+    // Эмуляция локали (японская / русская): пути к программам (пусто — поиск установленной программы в системе)
+    public string? LocaleEmulatorPath { get; set; }   // LEProc.exe или его папка
+    public string? LocaleRemulatorPath { get; set; }  // LRProc.exe или его папка
+    public string? NtleasPath { get; set; }           // ntleas.exe или папка с x86 / x64
+    public string? NtleasArgs { get; set; }           // для японской локали; null — "C932" "L1041" "FMS PGothic" "P4"
+    public string? NtleasArgsRu { get; set; }         // для русской локали; null — "C1251" "L1049"
 
     // Обновления (GitHub Releases)
     public bool CheckUpdatesOnStartup { get; set; } = true;

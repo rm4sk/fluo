@@ -33,6 +33,10 @@ public sealed class Game
     /// <summary>Запуск через программу-обёртку (например, Locale Emulator: LEProc.exe). Аргументы: {exe} заменяется путём к игре.</summary>
     public string? WrapperPath { get; set; }
     public string? WrapperArgs { get; set; }
+    /// <summary>Запуск с эмулируемой локалью через Locale Emulator / Locale Remulator / Ntleas (Off — системная локаль).</summary>
+    public Fluo.Core.Launch.LocaleMethod LocaleMethod { get; set; }
+    /// <summary>Эмулируемая локаль: "ja-JP" или "ru-RU" (null — японская).</summary>
+    public string? Locale { get; set; }
     /// <summary>Доп. имена процессов игры через запятую (если игра запускается внешним лаунчером из другой папки).</summary>
     public string? ExtraProcessNames { get; set; }
     public string? Engine { get; set; }

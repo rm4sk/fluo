@@ -13,7 +13,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Product>Fluo — Visual Novel Library</Product>
     <Company>Fluo</Company>
     <Copyright>© 2026</Copyright>

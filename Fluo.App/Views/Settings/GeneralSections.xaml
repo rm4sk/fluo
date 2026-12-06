@@ -393,6 +393,44 @@
                     </c:SettingRow>
                 </StackPanel>
             </Border>
+
+            <TextBlock Text="ЭМУЛЯЦИЯ ЛОКАЛИ — ЯПОНСКАЯ И РУССКАЯ" Style="{StaticResource CardLabel}" Margin="0,18,0,6"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="Игры с включённой эмуляцией локали (страница игры → «Настройки» → «Эмуляция локали») запускаются через одну из этих программ. Если установлена LunaTranslator, Fluo использует копии из её папки — ничего ставить не нужно. Иначе Fluo найдёт установленные Locale Emulator и Locale Remulator автоматически. Для локали Fluo берёт готовый профиль программы (например, «Run in Japanese») или добавляет свой: «Fluo — японский» (ja-JP, кодовая страница 932, Токио), «Fluo — русский» (ru-RU, кодовая страница 1251, Москва). Ваши профили не изменяются."/>
+                    <c:SettingRow Title="Locale Emulator — для 32-битных игр" Description="{Binding LocaleEmulatorStatus}" BorderThickness="0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="Автопоиск" Command="{Binding ResetLocaleEmulatorCommand}"
+                                    Visibility="{Binding HasLocaleEmulatorPath, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Указать…" Command="{Binding BrowseLocaleEmulatorCommand}" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Locale Remulator — для 64-битных игр" Description="{Binding LocaleRemulatorStatus}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="Автопоиск" Command="{Binding ResetLocaleRemulatorCommand}"
+                                    Visibility="{Binding HasLocaleRemulatorPath, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Указать…" Command="{Binding BrowseLocaleRemulatorCommand}" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Ntleas — запасной вариант" Description="{Binding NtleasStatus}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="Очистить" Command="{Binding ResetNtleasCommand}"
+                                    Visibility="{Binding HasNtleasPath, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Указать папку…" Command="{Binding BrowseNtleasCommand}" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Параметры Ntleas — японская локаль" Description="C — кодовая страница, L — язык (LCID), F — шрифт. Пусто — значения по умолчанию.">
+                        <TextBox Width="260" Text="{Binding NtleasArgs, UpdateSourceTrigger=LostFocus}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Параметры Ntleas — русская локаль" Description="Пусто — значения по умолчанию.">
+                        <TextBox Width="260" Text="{Binding NtleasArgsRu, UpdateSourceTrigger=LostFocus}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Проверить снова" Description="Если вы только что установили программу эмуляции.">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE72C;" Content="Проверить" Command="{Binding RecheckLocaleToolsCommand}"/>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <!-- ===================== Учёт времени ===================== -->
