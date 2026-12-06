@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -420,6 +420,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ======================= Учёт времени =======================
     public bool CountOnlyWhenForeground { get => S.CountOnlyWhenForeground; set => Set(S.CountOnlyWhenForeground, value, s => s.CountOnlyWhenForeground = value); }
+    public int IdleTimeoutMinutes { get => S.IdleTimeoutMinutes; set => Set(S.IdleTimeoutMinutes, Math.Clamp(value, 0, 60), s => s.IdleTimeoutMinutes = Math.Clamp(value, 0, 60)); }
     public int MinSessionSeconds { get => S.MinSessionSeconds; set => Set(S.MinSessionSeconds, Math.Clamp(value, 0, 600), s => s.MinSessionSeconds = Math.Clamp(value, 0, 600)); }
     public int ProcessGraceSeconds { get => S.ProcessGraceSeconds; set => Set(S.ProcessGraceSeconds, Math.Clamp(value, 2, 120), s => s.ProcessGraceSeconds = Math.Clamp(value, 2, 120)); }
 

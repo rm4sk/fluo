@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Fluo.Core.Models;
 using Fluo.Core.Native;
 
@@ -43,6 +43,15 @@ public sealed class GameSession : IDisposable
     // Параметры учёта
     public bool CountOnlyWhenForeground { get; set; }
     public int GraceSeconds { get; set; } = 6;
+    /// <summary>Через сколько секунд без ввода (клавиатура, клики, колесо, геймпад) время перестаёт идти. 0 — не учитывать простой.</summary>
+    public int IdleThresholdSeconds { get; set; } = 180;
+
+    /// <summary>Почему время сейчас не идёт (null — идёт).</summary>
+    public string? PauseReason { get; private set; }
+
+    private DateTime _lastActivitySeen;
+    private double _countedSinceActivity; // засчитано с последнего ввода — снимается, если простой превысил порог
+    private bool _idle;
 
     /// <summary>Сохранение длительности (sessionId, seconds) — вызывается каждые ~15 с.</summary>
     public Action<long, long>? Heartbeat { get; set; }
@@ -110,6 +119,8 @@ public sealed class GameSession : IDisposable
 
     public void StartTracking()
     {
+        InputActivityMonitor.Instance.Acquire();
+        _lastActivitySeen = InputActivityMonitor.Instance.LastActivityUtc;
         _lastTick = _sw.Elapsed;
         _timer = new Timer(_ => Tick(), null, 500, 1000);
     }
@@ -140,13 +151,41 @@ public sealed class GameSession : IDisposable
             {
                 HasEverHadProcess = true;
                 _lastAliveUtc = now;
-                bool count = true;
+                string? pause = null;
                 if (CountOnlyWhenForeground)
                 {
                     var fg = Win32.GetForegroundWindow();
-                    count = fg != IntPtr.Zero && pids.Contains(Win32.PidOf(fg)) && !Win32.IsIconic(fg);
+                    bool active = fg != IntPtr.Zero && pids.Contains(Win32.PidOf(fg)) && !Win32.IsIconic(fg)
+                                  && !(GameWindow != IntPtr.Zero && Win32.IsIconic(GameWindow));
+                    if (!active) pause = "окно игры неактивно";
                 }
-                if (count) _duration += delta;
+                if (IdleThresholdSeconds > 0)
+                {
+                    var mon = InputActivityMonitor.Instance;
+                    mon.Poll();
+                    var last = mon.LastActivityUtc;
+                    if (last > _lastActivitySeen)
+                    {
+                        _lastActivitySeen = last;
+                        _countedSinceActivity = 0;
+                        if (_idle) { _idle = false; Log.Info($"«{Game.Title}»: активность возобновлена, учёт продолжен"); }
+                    }
+                    if (!_idle && (now - _lastActivitySeen).TotalSeconds >= IdleThresholdSeconds)
+                    {
+                        // Порог простоя превышен: время с последнего ввода тоже не засчитываем
+                        _idle = true;
+                        _duration = Math.Max(0, _duration - _countedSinceActivity);
+                        Log.Info($"«{Game.Title}»: простой {IdleThresholdSeconds} с — учёт приостановлен, снято {(long)_countedSinceActivity} с");
+                        _countedSinceActivity = 0;
+                    }
+                    if (_idle) pause ??= "простой";
+                }
+                PauseReason = pause;
+                if (pause == null)
+                {
+                    _duration += delta;
+                    _countedSinceActivity += delta;
+                }
 
                 // Окно игры: пересоздание окна, смена заголовка, несколько окон
                 if (!ManualWindow || !Win32.IsWindow(GameWindow))
@@ -202,6 +241,7 @@ public sealed class GameSession : IDisposable
             _ended = true;
         }
         _timer?.Dispose();
+        ReleaseMonitor();
         GameWindow = IntPtr.Zero;
         Ended?.Invoke(this);
     }
@@ -273,8 +313,15 @@ public sealed class GameSession : IDisposable
         finally { Win32.CloseHandle(h); }
     }
 
+    private int _monitorReleased;
+    private void ReleaseMonitor()
+    {
+        if (Interlocked.Exchange(ref _monitorReleased, 1) == 0) InputActivityMonitor.Instance.Release();
+    }
+
     public void Dispose()
     {
         _timer?.Dispose();
+        ReleaseMonitor();
     }
 }

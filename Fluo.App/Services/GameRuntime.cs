@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Media;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -146,7 +146,7 @@ public sealed partial class GameRuntime : ObservableObject
     private void OnTicked(GameSession s)
     {
         if (!_states.TryGetValue(s.Game.Id, out var st)) return;
-        st.ElapsedText = Format.Duration(s.DurationSeconds);
+        st.ElapsedText = Format.Duration(s.DurationSeconds) + (s.PauseReason != null ? " · пауза: " + s.PauseReason : "");
         // Если окно так и не найдено — предлагаем выбрать вручную (один раз)
         if (!st.HasWindow && s.HasEverHadProcess && (DateTime.UtcNow - s.StartedUtc).TotalSeconds > 25 && st.StatusText != "Окно не найдено")
         {

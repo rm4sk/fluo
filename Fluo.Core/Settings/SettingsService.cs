@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Fluo.Core.Settings;
@@ -38,6 +38,22 @@ public sealed class SettingsService
             try { File.Copy(AppPaths.SettingsFile, AppPaths.SettingsFile + ".broken", true); } catch { }
             Current = new AppSettings();
         }
+        Migrate();
+    }
+
+    /// <summary>Одноразовые изменения значений по умолчанию для уже существующих настроек.</summary>
+    private void Migrate()
+    {
+        var s = Current;
+        if (s.SchemaVersion >= AppSettings.CurrentSchema) return;
+        if (s.SchemaVersion < 2)
+        {
+            // v2: время считается только при активном окне игры и без простоя
+            s.CountOnlyWhenForeground = true;
+            if (s.IdleTimeoutMinutes <= 0) s.IdleTimeoutMinutes = 3;
+        }
+        s.SchemaVersion = AppSettings.CurrentSchema;
+        try { Save(); } catch { }
     }
 
     public void Save()

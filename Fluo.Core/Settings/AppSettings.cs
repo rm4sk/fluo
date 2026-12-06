@@ -1,10 +1,11 @@
-using Fluo.Core.Models;
+﻿using Fluo.Core.Models;
 
 namespace Fluo.Core.Settings;
 
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = CurrentSchema;
+    public const int CurrentSchema = 2;
 
     // Внешний вид
     public string Theme { get; set; } = "Dark";          // Dark / Amoled / Midnight / Sakura / Forest / Sunset / Light / Sepia
@@ -68,8 +69,14 @@ public sealed class AppSettings
     public bool SetPlayingStatusOnFirstLaunch { get; set; } = true;
     public bool ConfirmForceKill { get; set; } = true;
 
+    // Обновления (GitHub Releases)
+    public bool CheckUpdatesOnStartup { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    public string? SkippedUpdateVersion { get; set; }
+
     // Учёт времени
-    public bool CountOnlyWhenForeground { get; set; } = false;
+    public bool CountOnlyWhenForeground { get; set; } = true;
+    public int IdleTimeoutMinutes { get; set; } = 3;          // 0 = не учитывать простой
     public int MinSessionSeconds { get; set; } = 10;
     public int ProcessGraceSeconds { get; set; } = 6;
 

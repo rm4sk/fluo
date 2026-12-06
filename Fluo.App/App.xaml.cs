@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -126,8 +126,29 @@ public partial class App : Application
         AppServices.Runtime.Play(g);
     }
 
+    /// <summary>Тихая проверка новой версии на GitHub при запуске (не чаще раза в сутки).</summary>
+    private static async Task CheckUpdatesOnStartupAsync()
+    {
+        var s = AppServices.Settings.Current;
+        if (!s.CheckUpdatesOnStartup || string.IsNullOrWhiteSpace(Fluo.Core.Updates.UpdateService.GitHubRepo)) return;
+        if (s.LastUpdateCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromHours(20)) return;
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        var r = await Fluo.Core.Updates.UpdateService.CheckAsync();
+        if (r.Status == Fluo.Core.Updates.UpdateCheckStatus.Error) return;
+        AppServices.Settings.Update(x => x.LastUpdateCheckUtc = DateTime.UtcNow);
+        if (r.Status != Fluo.Core.Updates.UpdateCheckStatus.UpdateAvailable || r.Update == null) return;
+        var v = r.Update.Version.ToString(3);
+        if (s.SkippedUpdateVersion == v) return;
+        var page = r.Update.PageUrl;
+        AppServices.Toasts.Show("Доступно обновление Fluo " + v,
+            "Подробности и загрузка — в Настройки → Данные и о программе.", ToastKind.Info,
+            "Открыть релиз", () => Shell.OpenUrl(page), 12);
+    }
+
     private void StartBackgroundWork()
     {
+        _ = Dispatcher.BeginInvoke(async () => { try { await CheckUpdatesOnStartupAsync(); } catch (Exception ex) { Log.Error("Проверка обновлений при запуске", ex); } },
+            DispatcherPriority.ApplicationIdle);
         var s = AppServices.Settings.Current;
         Dispatcher.BeginInvoke(async () =>
         {

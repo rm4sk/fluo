@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Fluo.Core.Data;
 using Fluo.Core.Models;
 using Fluo.Core.Native;
@@ -21,6 +21,14 @@ public sealed class SessionManager
     public SessionManager(Database db, SettingsService settings)
     {
         _db = db; _settings = settings;
+        _settings.Changed += () => { foreach (var s in _active.Values) ApplySettings(s); };
+    }
+
+    private void ApplySettings(GameSession s)
+    {
+        s.CountOnlyWhenForeground = _settings.Current.CountOnlyWhenForeground;
+        s.GraceSeconds = Math.Max(2, _settings.Current.ProcessGraceSeconds);
+        s.IdleThresholdSeconds = Math.Max(0, _settings.Current.IdleTimeoutMinutes) * 60;
     }
 
     public IReadOnlyCollection<GameSession> Active => _active.Values.ToList();
@@ -46,8 +54,7 @@ public sealed class SessionManager
 
     private void Attach(GameSession s)
     {
-        s.CountOnlyWhenForeground = _settings.Current.CountOnlyWhenForeground;
-        s.GraceSeconds = Math.Max(2, _settings.Current.ProcessGraceSeconds);
+        ApplySettings(s);
         s.Heartbeat = (id, sec) => _db.HeartbeatSession(id, sec);
         s.WindowChanged += x => WindowChanged?.Invoke(x);
         s.Ticked += x => Ticked?.Invoke(x);
@@ -107,7 +114,7 @@ public sealed class SessionManager
                     long counted = row.DurationSeconds;
                     var hbFileTime = row.LastHeartbeatUtc.ToFileTimeUtc();
                     bool continuous = pids.All(p => { var c = Win32.GetProcessCreationTime(p); return c != 0 && c <= hbFileTime; });
-                    if (continuous && !_settings.Current.CountOnlyWhenForeground)
+                    if (continuous && !_settings.Current.CountOnlyWhenForeground && _settings.Current.IdleTimeoutMinutes <= 0)
                         counted += (long)Math.Max(0, (DateTime.UtcNow - row.LastHeartbeatUtc).TotalSeconds);
                     var s = new GameSession(g, row.Id, row.StartUtc, counted, pids);
                     Attach(s);
