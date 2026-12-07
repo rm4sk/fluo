@@ -64,11 +64,11 @@
                         <!-- Затемнение при наведении + кнопка «Играть» -->
                         <Border x:Name="Hover" CornerRadius="9" Background="{DynamicResource CardShadeBrush}" Opacity="0">
                             <Button Command="{Binding DataContext.PlayCommand, ElementName=Root}" CommandParameter="{Binding}" Cursor="Hand"
-                                    Width="56" Height="56" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Играть">
+                                    Width="42" Height="42" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10" ToolTip="Играть">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border x:Name="B" CornerRadius="28" Background="{DynamicResource PlayBrush}">
-                                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="#0B1A17"
+                                        <Border x:Name="B" CornerRadius="21" Background="{DynamicResource PlayBrush}">
+                                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="#0B1A17"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
@@ -131,8 +131,8 @@
                             </Button.Template>
                         </Button>
                         </StackPanel>
-                        <!-- Бейджи состояния -->
-                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8">
+                        <!-- Бейджи состояния (при наведении скрываются — на их месте кнопка «Играть») -->
+                        <StackPanel x:Name="Badges" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8">
                             <Border Background="{DynamicResource Accent2Brush}" CornerRadius="5" Padding="7,2" Margin="0,4,0,0" HorizontalAlignment="Left"
                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="▶ ЗАПУЩЕНА" FontSize="10" FontWeight="Bold" Foreground="#0B1A17"/>
@@ -156,6 +156,7 @@
             </Grid>
             <DataTemplate.Triggers>
                 <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Badges" Property="Visibility" Value="Hidden"/>
                     <Trigger.EnterActions>
                         <BeginStoryboard>
                             <Storyboard>
