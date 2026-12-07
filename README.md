@@ -6,6 +6,26 @@
 
 Инструкция для пользователя: [docs/Инструкция.html](docs/Инструкция.html).
 
+[**⬇ Скачать последнюю версию**](https://github.com/rm4sk/fluo/releases/latest) — установщик или portable-архив, Windows 10/11 x64, .NET ставить не нужно.
+
+![Библиотека Fluo](docs/screenshots/library.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/game.jpg" alt="Страница игры"></td>
+    <td width="50%"><img src="docs/screenshots/stats.jpg" alt="Статистика"></td>
+  </tr>
+  <tr>
+    <td align="center">Страница игры: время, оценка, статус, описание и теги VNDB, запуск через Steam</td>
+    <td align="center">Статистика: часы по месяцам, жанры, пройденные игры</td>
+  </tr>
+</table>
+
+**Визуальные новеллы из Steam** (с 1.5.0): добавьте папку `SteamLibrary` — Fluo возьмёт из неё только визуальные новеллы
+(по данным VNDB), отметит их значком STEAM и будет запускать через Steam, не открывая окно клиента.
+
+![Настройка «Визуальные новеллы из Steam»](docs/screenshots/settings-steam.jpg)
+
 ## Технологический стек и обоснование
 
 | Решение | Почему |
