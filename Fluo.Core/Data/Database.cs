@@ -13,7 +13,7 @@ public sealed partial class Database
     public string FilePath { get; }
 
     /// <summary>Текущая версия схемы. При изменении схемы добавляйте новую миграцию в Migrations.</summary>
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     /// <summary>Вызывается после каждого UpdateGame (используется синхронизацией VNDB для обнаружения локальных изменений).</summary>
     public event Action<Models.Game>? GameSaved;
@@ -159,6 +159,12 @@ public sealed partial class Database
         {
             "ALTER TABLE games ADD COLUMN locale_method INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE games ADD COLUMN locale TEXT",
+        },
+        // v4 — визуальные новеллы из Steam: AppID и запуск через клиент Steam (Fluo 1.5)
+        new[]
+        {
+            "ALTER TABLE games ADD COLUMN steam_app_id INTEGER",
+            "ALTER TABLE games ADD COLUMN launch_via_steam INTEGER NOT NULL DEFAULT 1",
         },
     };
 

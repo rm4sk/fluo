@@ -44,6 +44,10 @@ public sealed class Game
     public long ExeSize { get; set; }
 
     public string? VndbId { get; set; }
+    /// <summary>AppID Steam, если игра установлена через Steam (steamapps\common).</summary>
+    public int? SteamAppId { get; set; }
+    /// <summary>Запускать через клиент Steam (для активности на аккаунте). Только для игр со SteamAppId.</summary>
+    public bool LaunchViaSteam { get; set; } = true;
     public IdentifyState IdentifyState { get; set; }
     public DateTime? MetaUpdatedUtc { get; set; }
 
@@ -96,6 +100,8 @@ public sealed class Game
         var exe = ResolveExe();
         return exe != null ? Path.GetDirectoryName(exe) ?? FolderPath : FolderPath;
     }
+
+    public bool IsSteam => SteamAppId != null;
 
     public string VndbUrl => VndbId == null ? "" : $"https://vndb.org/{VndbId}";
 

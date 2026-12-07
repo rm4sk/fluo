@@ -9,7 +9,7 @@ public sealed partial class Database
     private const string GameColumns = @"id, title, folder_path, exe_path, working_dir, launch_args, run_as_admin, engine, fingerprint, exe_size,
         vndb_id, identify_state, meta_updated_utc, status, favorite, hidden, user_rating, user_review, notes,
         date_added_utc, last_played_utc, total_seconds, last_session_seconds, is_missing, cover_path, banner_path,
-        custom_cover, custom_banner, upscale_profile_id, custom_genres, wrapper_path, wrapper_args, extra_process_names, vndb_notes, locale_method, locale";
+        custom_cover, custom_banner, upscale_profile_id, custom_genres, wrapper_path, wrapper_args, extra_process_names, vndb_notes, locale_method, locale, steam_app_id, launch_via_steam";
 
     private static Game ReadGame(SqliteDataReader r)
     {
@@ -50,6 +50,8 @@ public sealed partial class Database
             VndbNotes = Str(r, 33),
             LocaleMethod = Enum.IsDefined(typeof(Fluo.Core.Launch.LocaleMethod), (int)r.GetInt64(34)) ? (Fluo.Core.Launch.LocaleMethod)r.GetInt64(34) : Fluo.Core.Launch.LocaleMethod.Off,
             Locale = Str(r, 35),
+            SteamAppId = r.IsDBNull(36) ? null : (int)r.GetInt64(36),
+            LaunchViaSteam = r.GetInt64(37) != 0,
         };
         var cg = Str(r, 29);
         if (!string.IsNullOrEmpty(cg))
@@ -100,8 +102,8 @@ public sealed partial class Database
         using var c = Open();
         using var cmd = c.CreateCommand();
         cmd.CommandText = @"INSERT INTO games(title, folder_path, folder_key, exe_path, working_dir, launch_args, run_as_admin, engine, fingerprint, exe_size,
-            vndb_id, identify_state, status, favorite, hidden, date_added_utc, total_seconds, is_missing, custom_genres)
-            VALUES($title,$folder,$key,$exe,$wd,$args,$admin,$engine,$fp,$size,$vndb,$ids,$status,$fav,0,$added,0,0,$cg);
+            vndb_id, identify_state, status, favorite, hidden, date_added_utc, total_seconds, is_missing, custom_genres, steam_app_id, launch_via_steam)
+            VALUES($title,$folder,$key,$exe,$wd,$args,$admin,$engine,$fp,$size,$vndb,$ids,$status,$fav,0,$added,0,0,$cg,$steam,$viasteam);
             SELECT last_insert_rowid();";
         cmd.Parameters.AddWithValue("$title", g.Title);
         cmd.Parameters.AddWithValue("$folder", g.FolderPath);
@@ -119,6 +121,8 @@ public sealed partial class Database
         cmd.Parameters.AddWithValue("$fav", g.Favorite ? 1 : 0);
         cmd.Parameters.AddWithValue("$added", Iso(g.DateAddedUtc == default ? DateTime.UtcNow : g.DateAddedUtc));
         cmd.Parameters.AddWithValue("$cg", JsonSerializer.Serialize(g.CustomGenres));
+        cmd.Parameters.AddWithValue("$steam", (object?)g.SteamAppId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$viasteam", g.LaunchViaSteam ? 1 : 0);
         g.Id = Convert.ToInt64(cmd.ExecuteScalar());
         return g.Id;
     }
@@ -132,7 +136,8 @@ public sealed partial class Database
             run_as_admin=$admin, engine=$engine, fingerprint=$fp, exe_size=$size, vndb_id=$vndb, identify_state=$ids, meta_updated_utc=$mu,
             status=$status, favorite=$fav, hidden=$hidden, user_rating=$ur, user_review=$rev, notes=$notes, last_played_utc=$lp,
             is_missing=$miss, cover_path=$cover, banner_path=$banner, custom_cover=$cc, custom_banner=$cb, upscale_profile_id=$prof,
-            custom_genres=$cg, wrapper_path=$wp, wrapper_args=$wa, extra_process_names=$epn, vndb_notes=$vnotes, locale_method=$locale, locale=$loc
+            custom_genres=$cg, wrapper_path=$wp, wrapper_args=$wa, extra_process_names=$epn, vndb_notes=$vnotes, locale_method=$locale, locale=$loc,
+            steam_app_id=$steam, launch_via_steam=$viasteam
             WHERE id=$id";
         cmd.Parameters.AddWithValue("$vnotes", (object?)g.VndbNotes ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$id", g.Id);
@@ -168,6 +173,8 @@ public sealed partial class Database
         cmd.Parameters.AddWithValue("$epn", (object?)g.ExtraProcessNames ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$locale", (int)g.LocaleMethod);
         cmd.Parameters.AddWithValue("$loc", (object?)g.Locale ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$steam", (object?)g.SteamAppId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$viasteam", g.LaunchViaSteam ? 1 : 0);
         cmd.ExecuteNonQuery();
         try { GameSaved?.Invoke(g); } catch (Exception ex) { Log.Warn("GameSaved: " + ex.Message); }
     }

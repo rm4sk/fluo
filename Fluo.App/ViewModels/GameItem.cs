@@ -39,6 +39,9 @@ public sealed partial class GameItem : ObservableObject
     public bool IsMissing => Game.IsMissing;
     public bool HasVndb => Game.VndbId != null;
     public string VndbUrl => Game.VndbUrl;
+    public bool IsSteam => Game.SteamAppId != null;
+    public bool SteamAvailable => Fluo.Core.Library.SteamLibrary.IsAvailable;
+    public string SteamToolTip => SteamAvailable ? "Открыть игру в библиотеке Steam" : "Игра из Steam (клиент Steam не установлен)";
     public bool NeedsReview => Game.VndbId == null && Game.IdentifyState is IdentifyState.Pending or IdentifyState.NotFound;
     public bool IsRunning => AppServices.Sessions.IsRunning(Game.Id);
     public string LastPlayedText => Game.LastPlayedUtc == null ? "—" : Format.RelativeDate(Game.LastPlayedUtc);

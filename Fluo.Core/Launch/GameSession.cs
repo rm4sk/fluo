@@ -43,6 +43,8 @@ public sealed class GameSession : IDisposable
     // Параметры учёта
     public bool CountOnlyWhenForeground { get; set; }
     public int GraceSeconds { get; set; } = 6;
+    /// <summary>Сколько ждать появления первого процесса игры (запуск через Steam может занять дольше: клиент стартует и проверяет игру).</summary>
+    public int StartupGraceSeconds { get; set; } = 20;
     /// <summary>Через сколько секунд без ввода (клавиатура, клики, колесо, геймпад) время перестаёт идти. 0 — не учитывать простой.</summary>
     public int IdleThresholdSeconds { get; set; } = 180;
 
@@ -220,7 +222,7 @@ public sealed class GameSession : IDisposable
                     WindowChanged?.Invoke(this);
                 }
                 // Grace-период: лаунчер мог закрыться и ещё не запустить игру, или игра перезапускается
-                var grace = HasEverHadProcess ? GraceSeconds : Math.Max(GraceSeconds, 20);
+                var grace = HasEverHadProcess ? GraceSeconds : Math.Max(GraceSeconds, StartupGraceSeconds);
                 if ((now - _lastAliveUtc).TotalSeconds > grace)
                 {
                     Finish();

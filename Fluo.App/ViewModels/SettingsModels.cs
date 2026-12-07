@@ -48,6 +48,9 @@ public sealed partial class LaunchSettingsModel : ObservableObject
     [ObservableProperty] private string? _wrapperPath;
     [ObservableProperty] private string? _wrapperArgs;
     [ObservableProperty] private string? _extraProcesses;
+    [ObservableProperty] private bool _launchViaSteam;
+    [ObservableProperty] private string? _steamInfo;
+    public bool IsSteam => _g.SteamAppId != null;
     [ObservableProperty] private LocaleMethod _localeMethod;
     [ObservableProperty] private string _locale = LocaleEmulation.Japanese.Culture;
     public IReadOnlyList<Opt<string>> Locales => Opt.Locales;
@@ -76,14 +79,33 @@ public sealed partial class LaunchSettingsModel : ObservableObject
         ExtraProcesses = _g.ExtraProcessNames;
         LocaleMethod = _g.LocaleMethod;
         Locale = LocaleEmulation.Get(_g.Locale).Culture;
+        LaunchViaSteam = _g.LaunchViaSteam;
         Engine = _g.Engine ?? "Неизвестно";
         Validate();
+        UpdateSteamInfo();
     }
 
     partial void OnExePathChanged(string? value) => Validate();
-    partial void OnLocaleMethodChanged(LocaleMethod value) { OnPropertyChanged(nameof(LocaleEnabled)); UpdateLocaleInfo(); }
+    partial void OnLocaleMethodChanged(LocaleMethod value) { OnPropertyChanged(nameof(LocaleEnabled)); UpdateLocaleInfo(); UpdateSteamInfo(); }
     partial void OnLocaleChanged(string value) => UpdateLocaleInfo();
-    partial void OnWrapperPathChanged(string? value) => UpdateLocaleInfo();
+    partial void OnWrapperPathChanged(string? value) { UpdateLocaleInfo(); UpdateSteamInfo(); }
+    partial void OnLaunchViaSteamChanged(bool value) => UpdateSteamInfo();
+    partial void OnRunAsAdminChanged(bool value) => UpdateSteamInfo();
+
+    /// <summary>Подсказка под «Запускать через Steam»: что произойдёт при нажатии «Играть».</summary>
+    private void UpdateSteamInfo()
+    {
+        if (_g.SteamAppId == null) { SteamInfo = null; return; }
+        var app = $"Steam AppID {_g.SteamAppId}. ";
+        if (!LaunchViaSteam) { SteamInfo = app + "Игра запускается напрямую, без Steam: время и статус «в игре» на аккаунте Steam не учитываются."; return; }
+        if (!Fluo.Core.Library.SteamLibrary.IsAvailable) { SteamInfo = app + "Клиент Steam не найден — игра будет запущена напрямую."; return; }
+        if (LocaleMethod != LocaleMethod.Off || !string.IsNullOrWhiteSpace(WrapperPath) || RunAsAdmin)
+        {
+            SteamInfo = app + "Включены эмуляция локали, программа-обёртка или запуск от администратора — для них игра запускается напрямую, без Steam.";
+            return;
+        }
+        SteamInfo = app + "Fluo запускает игру через Steam, чтобы она отображалась в активности аккаунта. Окно Steam не открывается — только его уведомление о запуске; если Steam закрыт, он стартует свёрнутым в трей. Аргументы запуска передаются игре через Steam.";
+    }
 
     /// <summary>Подсказка под выбором локали: разрядность игры и какая программа будет использована.</summary>
     private void UpdateLocaleInfo()
@@ -177,6 +199,7 @@ public sealed partial class LaunchSettingsModel : ObservableObject
             _g.ExtraProcessNames = string.IsNullOrWhiteSpace(ExtraProcesses) ? null : ExtraProcesses!.Trim();
             _g.LocaleMethod = LocaleMethod;
             _g.Locale = LocaleEmulation.Get(Locale).Culture;
+            _g.LaunchViaSteam = LaunchViaSteam;
             _g.Engine = Engine;
             var exe = _g.ResolveExe();
             if (exe != null && File.Exists(exe)) _g.ExeSize = new FileInfo(exe).Length;

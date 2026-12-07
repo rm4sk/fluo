@@ -88,8 +88,32 @@
                                 <DropShadowEffect BlurRadius="6" ShadowDepth="0" Opacity="0.9"/>
                             </TextBlock.Effect>
                         </TextBlock>
-                        <!-- Ненавязчивая ссылка на VNDB -->
-                        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,7,0" Cursor="Hand"
+                        <!-- Ненавязчивые ссылки на Steam и VNDB -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,7,0">
+                        <Button Cursor="Hand" Margin="0,0,4,0" IsEnabled="{Binding SteamAvailable}"
+                                Command="{Binding DataContext.OpenSteamCommand, ElementName=Root}" CommandParameter="{Binding}"
+                                Visibility="{Binding IsSteam, Converter={StaticResource BoolToVis}}" ToolTip="{Binding SteamToolTip}"
+                                ToolTipService.ShowOnDisabled="True">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="B" CornerRadius="6" Background="#99000000" Padding="6,2" Opacity="0.55">
+                                        <TextBlock Text="STEAM" FontSize="9.5" FontWeight="Bold" Foreground="White"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="B" Property="Opacity" Value="1"/>
+                                            <Setter TargetName="B" Property="Background" Value="#CC1A9FFF"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="B" Property="Opacity" Value="0.35"/>
+                                            <Setter TargetName="B" Property="Background" Value="#99000000"/>
+                                            <Setter Property="Cursor" Value="Arrow"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Button Cursor="Hand"
                                 Command="{Binding DataContext.OpenVndbCommand, ElementName=Root}" CommandParameter="{Binding}"
                                 Visibility="{Binding HasVndb, Converter={StaticResource BoolToVis}}" ToolTip="Открыть страницу на VNDB">
                             <Button.Template>
@@ -106,6 +130,7 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
+                        </StackPanel>
                         <!-- Бейджи состояния -->
                         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8">
                             <Border Background="{DynamicResource Accent2Brush}" CornerRadius="5" Padding="7,2" Margin="0,4,0,0" HorizontalAlignment="Left"

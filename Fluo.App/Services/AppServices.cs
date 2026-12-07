@@ -37,6 +37,7 @@ public static class AppServices
         Toasts = new ToastService();
         Library = new LibraryService(db, settings);
         Vndb = new VndbClient();
+        Library.SteamVnResolver = (ids, ct) => Vndb.FindVnBySteamAsync(ids, ct);
         Images = new ImageStore(Vndb.Http);
         Metadata = new MetadataService(Vndb, db, settings, Images);
         MetaQueue = new MetadataQueue(Metadata, Library, settings);

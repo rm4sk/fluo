@@ -143,6 +143,14 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Button>
+                            <Button Margin="6,0,0,0" Height="44" Command="{Binding OpenSteamCommand}" IsEnabled="{Binding SteamAvailable}"
+                                    Visibility="{Binding IsSteam, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="{Binding SteamToolTip}" ToolTipService.ShowOnDisabled="True">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Steam" FontWeight="SemiBold" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Button>
                             <Button Margin="6,0,0,0" Height="44" Command="{Binding OpenVndbCommand}" Visibility="{Binding HasVndb, Converter={StaticResource BoolToVis}}"
                                     ToolTip="Открыть страницу игры на VNDB (во внешнем браузере)">
                                 <StackPanel Orientation="Horizontal">
@@ -633,6 +641,12 @@
                         <TextBlock Text="Аргументы запуска" Style="{StaticResource FieldLabel}"/>
                         <TextBox Text="{Binding Args, UpdateSourceTrigger=PropertyChanged}"/>
                         <CheckBox Style="{StaticResource Switch}" Margin="0,12,0,0" Content="Запускать от имени администратора" IsChecked="{Binding RunAsAdmin}"/>
+
+                        <StackPanel Visibility="{Binding IsSteam, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Steam" Style="{StaticResource H3}" Margin="0,22,0,0"/>
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,8,0,0" Content="Запускать через Steam" IsChecked="{Binding LaunchViaSteam}"/>
+                            <TextBlock Text="{Binding SteamInfo}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
 
                         <TextBlock Text="Эмуляция локали" Style="{StaticResource H3}" Margin="0,22,0,0"/>
                         <TextBlock Text="Для японских и русских игр, которые без нужной локали Windows показывают «кракозябры» вместо текста, не запускаются или падают. Системную локаль менять не нужно. Требуется установленная программа эмуляции: Locale Emulator (32-битные игры), Locale Remulator (64-битные) или Ntleas."

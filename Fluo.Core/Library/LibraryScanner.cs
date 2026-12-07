@@ -16,6 +16,10 @@ public sealed class ScanResult
     public List<Game> Missing { get; } = new();
     public List<Game> Reappeared { get; } = new();
     public List<string> Errors { get; } = new();
+    /// <summary>Новые игры из библиотек Steam (ещё не проверены на «визуальную новеллу»).</summary>
+    public List<SteamApp> SteamCandidates { get; } = new();
+    /// <summary>Игры библиотеки, найденные в папке Steam, у которых ещё не записан AppID.</summary>
+    public List<(Game game, int appId)> SteamKnown { get; } = new();
     public int FoldersChecked { get; set; }
 }
 
@@ -93,7 +97,7 @@ public static class LibraryScanner
         return result;
     }
 
-    public static ScanResult Scan(IReadOnlyCollection<string> roots, IReadOnlyCollection<string> excluded, IReadOnlyList<Game> existing, int depth, CancellationToken ct, IProgress<string>? progress = null)
+    public static ScanResult Scan(IReadOnlyCollection<string> roots, IReadOnlyCollection<string> excluded, IReadOnlyList<Game> existing, int depth, CancellationToken ct, IProgress<string>? progress = null, bool steamMode = false)
     {
         var res = new ScanResult();
         var known = existing.ToDictionary(g => Database.FolderKey(g.FolderPath));
@@ -113,6 +117,23 @@ public static class LibraryScanner
             ct.ThrowIfCancellationRequested();
             if (!Directory.Exists(root)) { res.Errors.Add($"Директория недоступна: {root}"); continue; }
             progress?.Report($"Сканирование {root}…");
+            // Библиотека Steam: игры берутся из манифестов appmanifest_*.acf, а не по поиску exe
+            if (steamMode && SteamLibrary.FindCommonDir(root) is { } common)
+            {
+                var queued = new HashSet<int>(res.SteamCandidates.Select(a => a.AppId));
+                foreach (var app in SteamLibrary.ReadApps(common))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    res.FoldersChecked++;
+                    if (IsExcluded(app.Folder, excluded)) continue;
+                    if (known.TryGetValue(Database.FolderKey(app.Folder), out var g))
+                    {
+                        if (g.SteamAppId != app.AppId) res.SteamKnown.Add((g, app.AppId));
+                    }
+                    else if (queued.Add(app.AppId)) res.SteamCandidates.Add(app);
+                }
+                continue;
+            }
             foreach (var folder in FindGameFolders(root, excluded, depth, ct))
             {
                 ct.ThrowIfCancellationRequested();

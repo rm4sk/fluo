@@ -26,6 +26,10 @@ public sealed class AppSettings
     public int AutoScanIntervalMinutes { get; set; } = 0;   // 0 = выкл
     public bool ScanOnStartup { get; set; } = true;
     public int ScanDepth { get; set; } = 3;
+    /// <summary>Если в директориях сканирования есть папка Steam (steamapps\common) — добавлять из неё только визуальные новеллы (по данным VNDB).</summary>
+    public bool SteamDetectVn { get; set; } = true;
+    /// <summary>Кэш: Steam AppID, которые не нашлись в VNDB (не VN), и когда это проверено. Перепроверка раз в 30 дней.</summary>
+    public Dictionary<int, DateTime> SteamNonVnChecked { get; set; } = new();
 
     // VNDB
     public bool VndbAutoIdentify { get; set; } = true;

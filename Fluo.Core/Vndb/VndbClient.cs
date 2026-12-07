@@ -154,6 +154,41 @@ public sealed class VndbClient : IDisposable
         return ParseCandidates(json);
     }
 
+    /// <summary>
+    /// VN из VNDB по Steam AppID (через внешние ссылки релизов). Результат: appid → id VN.
+    /// AppID, для которых в VNDB нет релиза, в словарь не попадают (это не визуальная новелла).
+    /// </summary>
+    public async Task<Dictionary<int, string>> FindVnBySteamAsync(IReadOnlyCollection<int> appIds, CancellationToken ct)
+    {
+        var map = new Dictionary<int, (string vn, int vnCount)>();
+        foreach (var chunk in appIds.Distinct().Chunk(40))
+        {
+            var filters = new List<object> { "or" };
+            foreach (var id in chunk) filters.Add(new object[] { "extlink", "=", new object[] { "steam", id } });
+            if (chunk.Length == 1) filters = new List<object>((object[])filters[1]);
+            int page = 1;
+            while (true)
+            {
+                var body = new { filters = filters.ToArray(), fields = "id,vns.id,extlinks.name,extlinks.id", results = 100, page };
+                var json = await PostAsync("release", body, ct);
+                foreach (var r in json["results"]?.AsArray() ?? new JsonArray())
+                {
+                    var vns = (r?["vns"]?.AsArray() ?? new JsonArray()).Select(v => J.S(v?["id"])).Where(v => v != null).ToList();
+                    if (vns.Count == 0) continue;
+                    foreach (var e in r?["extlinks"]?.AsArray() ?? new JsonArray())
+                    {
+                        if (J.S(e?["name"]) != "steam" || !int.TryParse(J.S(e?["id"]), out var appId) || !chunk.Contains(appId)) continue;
+                        // Предпочитаем релиз с одной VN (а не сборник)
+                        if (!map.TryGetValue(appId, out var cur) || vns.Count < cur.vnCount) map[appId] = (vns[0]!, vns.Count);
+                    }
+                }
+                if (json["more"]?.GetValue<bool>() != true || page >= 5) break;
+                page++;
+            }
+        }
+        return map.ToDictionary(kv => kv.Key, kv => kv.Value.vn);
+    }
+
     public async Task<VnCandidate?> GetCandidateAsync(string id, CancellationToken ct)
     {
         var body = new { filters = new object[] { "id", "=", id }, fields = SearchFields, results = 1 };

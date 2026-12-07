@@ -218,7 +218,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         S.ScanRoots.Add(f);
         SaveNow();
         LoadPaths();
-        AppServices.Toasts.Show("Директория добавлена", f, ToastKind.Success, "Сканировать сейчас", ScanNow);
+        if (S.SteamDetectVn && Fluo.Core.Library.SteamLibrary.FindCommonDir(f) != null)
+            AppServices.Toasts.Show("Добавлена папка Steam", "Из неё будут добавлены только визуальные новеллы (определяются по VNDB).", ToastKind.Success, "Сканировать сейчас", ScanNow);
+        else
+            AppServices.Toasts.Show("Директория добавлена", f, ToastKind.Success, "Сканировать сейчас", ScanNow);
     }
 
     [RelayCommand]
@@ -256,6 +259,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public int AutoScanIntervalMinutes { get => S.AutoScanIntervalMinutes; set => Set(S.AutoScanIntervalMinutes, Math.Max(0, value), s => s.AutoScanIntervalMinutes = Math.Max(0, value)); }
     public bool ScanOnStartup { get => S.ScanOnStartup; set => Set(S.ScanOnStartup, value, s => s.ScanOnStartup = value); }
+    public bool SteamDetectVn { get => S.SteamDetectVn; set => Set(S.SteamDetectVn, value, s => s.SteamDetectVn = value); }
     public int ScanDepth { get => S.ScanDepth; set => Set(S.ScanDepth, Math.Clamp(value, 1, 8), s => s.ScanDepth = Math.Clamp(value, 1, 8)); }
 
     public MainViewModel? MainVm => Main;

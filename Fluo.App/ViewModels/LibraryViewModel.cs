@@ -368,6 +368,12 @@ public sealed partial class LibraryViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenSteam(GameItem item)
+    {
+        if (item.Game.SteamAppId is int id && item.SteamAvailable) Fluo.Core.Library.SteamLibrary.OpenInLibrary(id);
+    }
+
+    [RelayCommand]
     private void ToggleFavorite(GameItem item)
     {
         item.Game.Favorite = !item.Game.Favorite;

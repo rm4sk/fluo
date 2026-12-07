@@ -257,6 +257,9 @@
                     <c:SettingRow Title="Сканировать при запуске" Description="Искать новые, перемещённые и пропавшие игры при каждом запуске Fluo." BorderThickness="0">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ScanOnStartup}"/>
                     </c:SettingRow>
+                    <c:SettingRow Title="Визуальные новеллы из Steam" Description="Если среди директорий есть папка Steam (Steam\steamapps\common или SteamLibrary\steamapps\common), из неё добавляются только визуальные новеллы — они определяются по VNDB. Такие игры отмечаются значком Steam и запускаются через Steam (для активности на аккаунте). Выключено — папка Steam сканируется как обычная.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding SteamDetectVn}"/>
+                    </c:SettingRow>
                     <c:SettingRow Title="Автоматическое сканирование" Description="Интервал фонового сканирования в минутах. 0 — выключено.">
                         <c:NumberBox Value="{Binding AutoScanIntervalMinutes}" Minimum="0" Maximum="1440" Step="5" Suffix="мин"/>
                     </c:SettingRow>

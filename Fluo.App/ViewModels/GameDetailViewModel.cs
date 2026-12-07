@@ -279,6 +279,11 @@ public sealed partial class GameDetailViewModel : ObservableObject
     public string VndbRatingText => Game.Meta?.Rating10 is double r ? $"{r:0.00}" : "—";
     public string VndbVotesText => Game.Meta is { VoteCount: > 0 } m ? $"{m.VoteCount} голосов" : "нет данных";
     public bool HasVndb => Game.VndbId != null;
+    public bool IsSteam => Game.SteamAppId != null;
+    public bool SteamAvailable => Fluo.Core.Library.SteamLibrary.IsAvailable;
+    public string SteamToolTip => SteamAvailable
+        ? "Открыть игру в библиотеке Steam"
+        : "Игра установлена через Steam, но клиент Steam не найден — открыть библиотеку нельзя";
     public bool IsMissing => Game.IsMissing;
     public bool NeedsIdentify => Game.VndbId == null;
     public bool IsNsfwCover => Item.IsNsfw;
@@ -621,6 +626,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
     [RelayCommand] private void ShowOverlay() { if (RunState != null) AppServices.Runtime.SetOverlayHidden(RunState, false); }
     [RelayCommand] private void RestoreGame() { if (RunState != null) AppServices.Runtime.Restore(RunState); }
     [RelayCommand] private void OpenVndb() { if (HasVndb) Shell.OpenUrl(Game.VndbUrl); }
+    [RelayCommand] private void OpenSteam() { if (Game.SteamAppId is int id && SteamAvailable) Fluo.Core.Library.SteamLibrary.OpenInLibrary(id); }
     [RelayCommand] private void OpenFolder() => Shell.OpenFolder(Game.FolderPath);
     [RelayCommand] private void Identify() => GameActions.Identify(Game);
     [RelayCommand] private Task RefreshMeta() => GameActions.RefreshMetaAsync(Game, true);

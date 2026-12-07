@@ -76,6 +76,21 @@ public sealed class MetadataService
 
     public async Task<(AutoResult result, List<VnCandidate> candidates)> AutoIdentifyAsync(Game g, CancellationToken ct)
     {
+        // Игра из Steam: VN определяется точно — по AppID в ссылках релизов VNDB
+        if (g.SteamAppId is int appId)
+        {
+            try
+            {
+                var map = await _client.FindVnBySteamAsync(new[] { appId }, ct);
+                if (map.TryGetValue(appId, out var vnId))
+                {
+                    await LinkAsync(g, vnId, ct);
+                    return (AutoResult.Linked, new());
+                }
+            }
+            catch (VndbException ex) when (ex.IsNetworkError) { return (AutoResult.Offline, new()); }
+        }
+
         List<VnCandidate> cands;
         try { cands = await FindCandidatesForFolderAsync(g, ct); }
         catch (VndbException ex) when (ex.IsNetworkError) { return (AutoResult.Offline, new()); }

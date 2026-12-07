@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Fluo.Core.Data;
+using Fluo.Core.Library;
 using Fluo.Core.Models;
 using Fluo.Core.Native;
 using Fluo.Core.Settings;
@@ -39,13 +40,25 @@ public sealed class SessionManager
     {
         if (_active.ContainsKey(g.Id)) throw new GameLaunchException("Эта игра уже запущена.");
         var s0 = _settings.Current;
-        var pid = GameSession.LaunchProcess(g, new LocaleToolPaths
+        uint pid = 0;
+        bool viaSteam = false;
+        if (CanLaunchViaSteam(g))
         {
-            LocaleEmulator = s0.LocaleEmulatorPath,
-            LocaleRemulator = s0.LocaleRemulatorPath,
-            Ntleas = s0.NtleasPath,
-            NtleasArgs = new Dictionary<string, string?> { ["ja-JP"] = s0.NtleasArgs, ["ru-RU"] = s0.NtleasArgsRu },
-        });
+            try
+            {
+                SteamLibrary.LaunchGame(g.SteamAppId!.Value, g.LaunchArgs);
+                viaSteam = true;
+            }
+            catch (Exception ex) { Log.Warn($"«{g.Title}»: запуск через Steam не удался ({ex.Message}) — запуск напрямую"); }
+        }
+        if (!viaSteam)
+            pid = GameSession.LaunchProcess(g, new LocaleToolPaths
+            {
+                LocaleEmulator = s0.LocaleEmulatorPath,
+                LocaleRemulator = s0.LocaleRemulatorPath,
+                Ntleas = s0.NtleasPath,
+                NtleasArgs = new Dictionary<string, string?> { ["ja-JP"] = s0.NtleasArgs, ["ru-RU"] = s0.NtleasArgsRu },
+            });
         var sessionId = _db.StartSession(g.Id, g.ResolveExe());
         g.LastPlayedUtc = DateTime.UtcNow;
         if (g.Status == GameStatus.NotStarted && _settings.Current.SetPlayingStatusOnFirstLaunch)
@@ -54,10 +67,21 @@ public sealed class SessionManager
             _db.UpdateGame(g);
         }
         var s = new GameSession(g, sessionId, DateTime.UtcNow, 0, pid != 0 ? new[] { pid } : Array.Empty<uint>());
+        // Через Steam процесс игры запускает клиент: ждём его появления дольше (Steam мог быть закрыт)
+        if (viaSteam) s.StartupGraceSeconds = 120;
         Attach(s);
-        Log.Info($"Запуск «{g.Title}» (pid {pid}), сессия {sessionId}");
+        Log.Info(viaSteam ? $"Запуск «{g.Title}» через Steam (app {g.SteamAppId}), сессия {sessionId}" : $"Запуск «{g.Title}» (pid {pid}), сессия {sessionId}");
         return s;
     }
+
+    /// <summary>
+    /// Запуск через Steam: игра из Steam, включено «Запускать через Steam», клиент установлен.
+    /// Эмуляция локали, программа-обёртка и запуск от администратора требуют прямого запуска exe — тогда Steam не используется.
+    /// </summary>
+    public static bool CanLaunchViaSteam(Game g) =>
+        g.SteamAppId != null && g.LaunchViaSteam
+        && g.LocaleMethod == LocaleMethod.Off && string.IsNullOrWhiteSpace(g.WrapperPath) && !g.RunAsAdmin
+        && SteamLibrary.IsAvailable;
 
     private void Attach(GameSession s)
     {
