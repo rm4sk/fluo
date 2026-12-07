@@ -20,26 +20,43 @@ public partial class LibraryView : UserControl
             if (e.OldValue is LibraryViewModel o) o.PropertyChanged -= OnVmChanged;
             if (e.NewValue is LibraryViewModel n) { n.PropertyChanged += OnVmChanged; UpdateNothingFound(); }
         };
-        // Представление пересоздаётся при каждом возврате со страницы игры — запоминаем и восстанавливаем прокрутку
-        Unloaded += (_, _) =>
+        // Позиция прокрутки хранится в модели и обновляется при каждой прокрутке пользователем.
+        // Представление пересоздаётся при каждом возврате со страницы игры, а фоновые обновления
+        // (метаданные, размер на диске, синхронизация) пересобирают список — в обоих случаях возвращаем позицию.
+        GridList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) => Track(e, true)));
+        RowList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) => Track(e, false)));
+        Unloaded += (_, _) => _restoring++;   // при отсоединении ScrollViewer может сообщить нулевую позицию
+        Loaded += (_, _) => { _restoring--; RestoreScroll(); };
+    }
+
+    // >0 — позицию сейчас восстанавливаем (или представление не на экране): события прокрутки не запоминаем
+    private int _restoring = 1;
+
+    private void Track(ScrollChangedEventArgs e, bool grid)
+    {
+        if (_restoring > 0 || !IsLoaded || Vm == null || e.ExtentHeight <= 0) return;
+        if (grid) Vm.SavedGridOffset = e.VerticalOffset; else Vm.SavedListOffset = e.VerticalOffset;
+    }
+
+    private void RestoreScroll()
+    {
+        if (Vm is not { } vm) return;
+        double g = vm.SavedGridOffset, l = vm.SavedListOffset;
+        if (g <= 0 && l <= 0) return;
+        _restoring++;
+        int attempts = 0;
+        void Step()
         {
-            if (Vm == null) return;
-            Vm.SavedGridOffset = FindScroll(GridList)?.VerticalOffset ?? 0;
-            Vm.SavedListOffset = FindScroll(RowList)?.VerticalOffset ?? 0;
-        };
-        Loaded += (_, _) =>
-        {
-            if (Vm is not { } vm || (vm.SavedGridOffset <= 0 && vm.SavedListOffset <= 0)) return;
-            double g = vm.SavedGridOffset, l = vm.SavedListOffset;
-            void Restore()
-            {
-                if (g > 0) FindScroll(GridList)?.ScrollToVerticalOffset(g);
-                if (l > 0) FindScroll(RowList)?.ScrollToVerticalOffset(l);
-            }
-            // Строки сетки пересчитываются после SizeChanged — восстанавливаем после того, как разметка устоится
-            Dispatcher.BeginInvoke(Restore, System.Windows.Threading.DispatcherPriority.Loaded);
-            Dispatcher.BeginInvoke(Restore, System.Windows.Threading.DispatcherPriority.ContextIdle);
-        };
+            var gs = FindScroll(GridList); var ls = FindScroll(RowList);
+            if (g > 0) gs?.ScrollToVerticalOffset(g);
+            if (l > 0) ls?.ScrollToVerticalOffset(l);
+            // Строки виртуализированы, высота списка уточняется по мере разметки — повторяем, пока позиция не встанет
+            bool done = (g <= 0 || gs == null || Math.Abs(gs.VerticalOffset - g) < 1 || gs.ScrollableHeight > 0 && gs.VerticalOffset >= gs.ScrollableHeight - 1 && attempts >= 2)
+                     && (l <= 0 || ls == null || !ls.IsVisible || Math.Abs(ls.VerticalOffset - l) < 1);
+            if (!done && ++attempts < 8) { Dispatcher.BeginInvoke(Step, System.Windows.Threading.DispatcherPriority.ContextIdle); return; }
+            Dispatcher.BeginInvoke(() => _restoring--, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+        Dispatcher.BeginInvoke(Step, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private static ScrollViewer? FindScroll(DependencyObject root)
@@ -53,6 +70,11 @@ public partial class LibraryView : UserControl
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(LibraryViewModel.Filtered) or nameof(LibraryViewModel.IsEmptyLibrary)) UpdateNothingFound();
+        if (e.PropertyName is nameof(LibraryViewModel.Rows) or nameof(LibraryViewModel.Filtered) && IsLoaded && Vm != null)
+        {
+            if (Vm.KeepScroll) RestoreScroll();
+            else { Vm.SavedGridOffset = Vm.SavedListOffset = 0; FindScroll(GridList)?.ScrollToVerticalOffset(0); FindScroll(RowList)?.ScrollToVerticalOffset(0); }
+        }
     }
 
     private void UpdateNothingFound()

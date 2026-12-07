@@ -34,7 +34,39 @@ public partial class MainWindow : Window
         AppServices.Library.GamesChanged += () => Dispatcher.BeginInvoke(UpdateStatusRight);
         AppServices.Library.GameUpdated += _ => Dispatcher.BeginInvoke(UpdateStatusRight);
         PreviewKeyDown += OnPreviewKey;
+#if DEBUG
+        StartTestHook();
+#endif
     }
+
+#if DEBUG
+    // Только для отладочной сборки: автотесты навигации без мыши.
+    // Команды в Data\Temp\test-cmd.txt: «open <название>», «back», «home»; результат — в test-out.txt.
+    private System.Windows.Threading.DispatcherTimer? _testTimer;
+    private void StartTestHook()
+    {
+        var cmdFile = System.IO.Path.Combine(Fluo.Core.AppPaths.TempDir, "test-cmd.txt");
+        var outFile = System.IO.Path.Combine(Fluo.Core.AppPaths.TempDir, "test-out.txt");
+        _testTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _testTimer.Tick += (_, _) =>
+        {
+            if (!System.IO.File.Exists(cmdFile)) return;
+            string cmd;
+            try { cmd = System.IO.File.ReadAllText(cmdFile).Trim(); System.IO.File.Delete(cmdFile); } catch { return; }
+            string res = "ok";
+            if (cmd.StartsWith("open "))
+            {
+                var g = AppServices.Library.Games.FirstOrDefault(x => x.Title == cmd[5..]);
+                if (g != null) ViewModel.OpenGame(g); else res = "not found";
+            }
+            else if (cmd == "back") ViewModel.GoBackCommand.Execute(null);
+            else if (cmd == "home") ViewModel.GoHome();
+            else res = "unknown";
+            System.IO.File.WriteAllText(outFile, res);
+        };
+        _testTimer.Start();
+    }
+#endif
 
     private void UpdateStatusRight()
     {

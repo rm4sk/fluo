@@ -362,11 +362,24 @@ public sealed partial class LibraryViewModel : ObservableObject
             "Year" => desc ? src.OrderByDescending(i => i.Game.Meta?.Released ?? "") : src.OrderBy(i => string.IsNullOrEmpty(i.Game.Meta?.Released) ? "9999" : i.Game.Meta!.Released),
             _ => desc ? src.OrderByDescending(i => i.Title, StringComparer.CurrentCultureIgnoreCase) : src.OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase),
         };
-        Filtered = sorted.ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        // Тот же запрос (категория, поиск, фильтры, сортировка) — значит, это фоновое обновление
+        // (метаданные, размер, синхронизация): позиция прокрутки должна остаться на месте.
+        var signature = string.Join("\u001f", key, q, string.Join(",", genres), string.Join(",", tags), DeveloperFilter, TranslatorFilter,
+            YearFrom, YearTo, MinHours, MaxHours, MinVndbRating, MinUserRating, FavoritesOnly, sortKey, desc, AppServices.Settings.Current.ShowHiddenGames);
+        KeepScroll = signature == _lastSignature;
+        _lastSignature = signature;
+
+        var list = sorted.ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (!list.SequenceEqual(Filtered)) Filtered = list;
         BuildRows();
     }
 
-    /// <summary>Позиция прокрутки библиотеки — восстанавливается при возврате со страницы игры.</summary>
+    private string? _lastSignature;
+
+    /// <summary>Последнее обновление списка — фоновое (тот же запрос): представление сохраняет позицию прокрутки.</summary>
+    public bool KeepScroll { get; private set; } = true;
+
+    /// <summary>Позиция прокрутки библиотеки — восстанавливается при возврате со страницы игры и после фоновых обновлений.</summary>
     public double SavedGridOffset { get; set; }
     public double SavedListOffset { get; set; }
 
@@ -386,6 +399,8 @@ public sealed partial class LibraryViewModel : ObservableObject
         var rows = new List<GameRow>();
         for (int i = 0; i < Filtered.Count; i += cols)
             rows.Add(new GameRow { Items = Filtered.Skip(i).Take(cols).ToList() });
+        // Те же игры в том же порядке — не пересоздаём строки (иначе список сбрасывает прокрутку)
+        if (rows.Count == Rows.Count && rows.Zip(Rows).All(p => p.First.Items.SequenceEqual(p.Second.Items))) return;
         Rows = rows;
     }
 
