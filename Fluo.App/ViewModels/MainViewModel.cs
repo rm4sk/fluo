@@ -142,7 +142,7 @@ public sealed partial class MainViewModel : ObservableObject
             var progress = new Progress<string>(s => ScanStatus = s);
             var (added, result) = await AppServices.Library.ScanAsync(CancellationToken.None, progress);
             if (AppServices.Settings.Current.VndbAutoIdentify)
-                foreach (var g in added) AppServices.MetaQueue.EnqueueIdentify(g);
+                foreach (var g in added.Concat(result.ToIdentify)) AppServices.MetaQueue.EnqueueIdentify(g);
             var parts = new List<string>();
             if (added.Count > 0) parts.Add($"новых игр: {added.Count}");
             if (result.Moved.Count > 0) parts.Add($"перемещено: {result.Moved.Count}");
@@ -151,6 +151,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (!silent || parts.Count > 0)
                 AppServices.Toasts.Show("Сканирование завершено", parts.Count > 0 ? string.Join(", ", parts) : "Изменений не найдено", ToastKind.Success);
             foreach (var err in result.Errors.Take(3)) AppServices.Toasts.Show("Сканирование", err, ToastKind.Warning);
+            if (result.SteamNonVnInLibrary.Count > 0) AskRemoveSteamNonVn(result.SteamNonVnInLibrary);
         }
         catch (Exception ex)
         {
@@ -161,6 +162,44 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsScanning = false;
             ScanStatus = null;
+        }
+    }
+
+    /// <summary>
+    /// В библиотеке остались игры Steam, которые не являются визуальными новеллами (добавлены старыми версиями Fluo
+    /// или папка Steam целиком как одна «игра»). Убираем только с согласия пользователя; файлы игр не трогаются.
+    /// </summary>
+    private static void AskRemoveSteamNonVn(List<Fluo.Core.Models.Game> games)
+    {
+        const int show = 12;
+        var names = string.Join("\n", games.Take(show).Select(g => "• " + g.DisplayTitle + (g.TotalSeconds > 0 ? $" ({Format.HoursShort(g.TotalSeconds)} в игре)" : "")));
+        if (games.Count > show) names += $"\n… и ещё {games.Count - show}";
+        var withTime = games.Any(g => g.TotalSeconds > 0);
+        var msg = $"В библиотеке есть игры из Steam, которые не являются визуальными новеллами (их нет в VNDB):\n\n{names}\n\n" +
+                  "Убрать их из библиотеки? Удаляются только записи в Fluo — файлы игр и Steam не затрагиваются, " +
+                  "при следующих сканированиях эти игры добавляться не будут." +
+                  (withTime ? "\n\nИстория игрового времени этих игр в Fluo будет удалена." : "");
+        int choice = Dialogs.Dialogs.Choose("Игры Steam — не визуальные новеллы", msg, "Убрать из библиотеки", "Оставить");
+        if (choice == 0)
+        {
+            int n = 0;
+            foreach (var g in games)
+            {
+                try
+                {
+                    // Ложную запись «папка Steam целиком» не исключаем из сканирования — иначе пропадут и новеллы внутри неё
+                    bool bogus = Fluo.Core.Library.LibraryScanner.FindSteamLibraries(g.FolderPath).Count > 0
+                                 || string.Equals(System.IO.Path.GetFileName(g.FolderPath), "steamapps", StringComparison.OrdinalIgnoreCase);
+                    AppServices.Library.Remove(g, deleteLauncherFiles: true, excludeFromScan: !bogus);
+                    n++;
+                }
+                catch (Exception ex) { Log.Warn($"Удаление «{g.Title}»: {ex.Message}"); }
+            }
+            AppServices.Toasts.Show("Библиотека очищена", $"Убрано игр Steam: {n}", ToastKind.Success);
+        }
+        else
+        {
+            AppServices.Library.KeepSteamNonVn(games);
         }
     }
 

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -327,6 +327,58 @@ public sealed class VndbClient : IDisposable
             Log.Warn($"VNDB releases {id}: {ex.Message}");
         }
         return m;
+    }
+
+    /// <summary>Релизы VN: язык, машинный перевод, тип (Relation), издатели. До 3 страниц по 100.</summary>
+    public async Task<List<ReleaseInfo>> GetReleasesAsync(string vnId, CancellationToken ct)
+    {
+        var list = new List<ReleaseInfo>();
+        int page = 1;
+        while (true)
+        {
+            var body = new
+            {
+                filters = new object[] { "vn", "=", new object[] { "id", "=", vnId } },
+                fields = "id,title,alttitle,released,minage,official,patch,freeware,platforms,languages.lang,languages.mtl,vns.id,vns.rtype,producers.name,producers.developer,producers.publisher",
+                sort = "released",
+                results = 100,
+                page,
+            };
+            var json = await PostAsync("release", body, ct);
+            foreach (var r in json["results"]?.AsArray() ?? new JsonArray())
+            {
+                if (r == null) continue;
+                var rel = new ReleaseInfo
+                {
+                    Id = J.S(r["id"]) ?? "",
+                    Title = J.S(r["title"]) ?? "",
+                    Released = J.S(r["released"]),
+                    MinAge = J.I(r["minage"]),
+                    Official = r["official"]?.GetValue<bool>() ?? true,
+                    Patch = r["patch"]?.GetValue<bool>() ?? false,
+                    Freeware = r["freeware"]?.GetValue<bool>() ?? false,
+                };
+                foreach (var l in r["languages"]?.AsArray() ?? new JsonArray())
+                {
+                    if (J.S(l?["lang"]) is { } lang && !rel.Languages.Contains(lang)) rel.Languages.Add(lang);
+                    if (l?["mtl"]?.GetValue<bool>() == true) rel.Mtl = true;
+                }
+                foreach (var pl in r["platforms"]?.AsArray() ?? new JsonArray())
+                    if (J.S(pl) is { } ps) rel.Platforms.Add(ps);
+                foreach (var v in r["vns"]?.AsArray() ?? new JsonArray())
+                    if (J.S(v?["id"]) == vnId) rel.Rtype = J.S(v?["rtype"]);
+                foreach (var pr in r["producers"]?.AsArray() ?? new JsonArray())
+                {
+                    if (J.S(pr?["name"]) is not { } name) continue;
+                    if (pr?["publisher"]?.GetValue<bool>() == true && !rel.Publishers.Contains(name)) rel.Publishers.Add(name);
+                    if (pr?["developer"]?.GetValue<bool>() == true && !rel.Developers.Contains(name)) rel.Developers.Add(name);
+                }
+                list.Add(rel);
+            }
+            if (json["more"]?.GetValue<bool>() != true || page >= 3) break;
+            page++;
+        }
+        return list;
     }
 
     public void Dispose() => _http.Dispose();

@@ -380,6 +380,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string ThresholdText => $"{S.VndbAutoLinkThreshold * 100:0}%";
     public bool VndbAutoRefresh { get => S.VndbAutoRefresh; set => Set(S.VndbAutoRefresh, value, s => s.VndbAutoRefresh = value); }
     public int VndbRefreshDays { get => S.VndbRefreshDays; set => Set(S.VndbRefreshDays, Math.Clamp(value, 1, 365), s => s.VndbRefreshDays = Math.Clamp(value, 1, 365)); }
+    public string SgdbKeyStatus => Fluo.Core.Media.SgdbKeyStore.Key != null
+        ? "Ключ сохранён (в зашифрованном виде). Готовые обложки и баннеры SteamGridDB доступны в окне выбора — двойной щелчок по обложке или баннеру на странице игры."
+        : "Нужен для готовых обложек и баннеров из SteamGridDB (бесплатно, после входа на сайт). Без ключа доступны варианты из VNDB.";
+
+    [RelayCommand] private void OpenSgdbKeyPage() => Shell.OpenUrl("https://www.steamgriddb.com/profile/preferences/api");
+
+    [RelayCommand]
+    private void SetSgdbKey()
+    {
+        var k = Fluo.App.Dialogs.Dialogs.Input("API-ключ SteamGridDB", "Вставьте ключ со страницы steamgriddb.com → Preferences → API. Пустое поле — удалить ключ.",
+            Fluo.Core.Media.SgdbKeyStore.Key ?? "");
+        if (k == null) return;
+        Fluo.Core.Media.SgdbKeyStore.Key = k;
+        OnPropertyChanged(nameof(SgdbKeyStatus));
+    }
+
     public bool VndbUseScreenshotAsBanner { get => S.VndbUseScreenshotAsBanner; set => Set(S.VndbUseScreenshotAsBanner, value, s => s.VndbUseScreenshotAsBanner = value); }
 
     public IReadOnlyList<Opt<string>> TitleLanguages { get; } = new[]

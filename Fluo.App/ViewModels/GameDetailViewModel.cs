@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -125,6 +125,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
         _ = LoadBannerAsync();
         LoadScreenshots();
         LoadSessions();
+        _ = LoadDiskSizeAsync();
     }
 
     public void Detach()
@@ -271,6 +272,61 @@ public sealed partial class GameDetailViewModel : ObservableObject
     {
         Game.Meta?.Developers.FirstOrDefault(), Game.Year?.ToString(), Game.Engine is { } e && e != "Неизвестно" ? e : null,
     }.Where(x => !string.IsNullOrEmpty(x)));
+    /// <summary>Строка под студией: выбранный релиз VNDB — язык, Relation, переводчик.</summary>
+    public string ReleaseLine
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Game.Release is { } r)
+            {
+                parts.Add(Fluo.App.Dialogs.ReleasePickerDialog.LanguagesText(r));
+                parts.Add(Fluo.App.Dialogs.ReleasePickerDialog.RelationName(r.Rtype));
+            }
+            if (Game.Translators.Count > 0) parts.Add("Переводчик: " + string.Join(", ", Game.Translators));
+            return string.Join("  ·  ", parts);
+        }
+    }
+    public bool HasReleaseLine => ReleaseLine.Length > 0;
+    public string ReleaseToolTip => Game.Release is { } r
+        ? $"{r.Title}\n{r.Url}" + (string.IsNullOrWhiteSpace(Game.TranslatorManual) ? "" : "\nПереводчик указан вручную")
+        : "Переводчик указан вручную";
+    [ObservableProperty] private bool _isLoadingReleases;
+
+    [RelayCommand]
+    private async Task ChooseRelease()
+    {
+        if (Game.VndbId == null || IsLoadingReleases) return;
+        IsLoadingReleases = true;
+        List<ReleaseInfo> list;
+        try { list = await AppServices.Metadata.GetReleasesAsync(Game.VndbId, CancellationToken.None); }
+        catch (Exception ex)
+        {
+            AppServices.Toasts.Show("Не удалось загрузить релизы VNDB", ex.Message, ToastKind.Error, seconds: 8);
+            return;
+        }
+        finally { IsLoadingReleases = false; }
+        if (list.Count == 0) { AppServices.Toasts.Show("Релизы не найдены", "В VNDB нет релизов этой новеллы.", ToastKind.Info); return; }
+        var (res, rel) = Fluo.App.Dialogs.ReleasePickerDialog.Show(Game.DisplayTitle, list, Game.Release?.Id);
+        if (res == Fluo.App.Dialogs.ReleasePickerDialog.Result.Cancel) return;
+        Game.Release = res == Fluo.App.Dialogs.ReleasePickerDialog.Result.Picked ? rel : null;
+        AppServices.Library.Save(Game);
+        RefreshAll();
+    }
+
+    [RelayCommand]
+    private void EditTranslator()
+    {
+        var hint = Game.Release?.Publishers is { Count: > 0 } p ? $" Из релиза VNDB: {string.Join(", ", p)}." : "";
+        var v = Fluo.App.Dialogs.Dialogs.Input("Переводчик",
+            "Укажите переводчика (команду или человека). Несколько — через запятую. Пустое поле — брать из выбранного релиза VNDB." + hint,
+            Game.TranslatorManual ?? "");
+        if (v == null) return;
+        Game.TranslatorManual = string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        AppServices.Library.Save(Game);
+        RefreshAll();
+    }
+
     public bool IsRunning => AppServices.Sessions.IsRunning(Game.Id);
     public string PlayText => IsRunning ? "Запущена" : "Играть";
     public string PlaytimeText => Format.Duration(Game.TotalSeconds);
@@ -419,6 +475,21 @@ public sealed partial class GameDetailViewModel : ObservableObject
         ? "Игра не связана с VNDB. Нажмите «Определить игру», чтобы загрузить описание, обложку, жанры и теги."
         : "Описание в VNDB отсутствует.");
 
+    private string _diskSizeText = "подсчёт…";
+    /// <summary>Размер папки игры на диске (считается в фоне при открытии страницы).</summary>
+    public string DiskSizeText { get => _diskSizeText; private set { _diskSizeText = value; OnPropertyChanged(); OnPropertyChanged(nameof(InfoRows)); } }
+
+    private async Task LoadDiskSizeAsync()
+    {
+        if (Game.IsMissing) { DiskSizeText = "—"; return; }
+        try
+        {
+            var size = await Fluo.Core.Library.FolderSize.ComputeAsync(Game.FolderPath);
+            DiskSizeText = size is long b ? Format.FileSize(b) : "—";
+        }
+        catch (Exception ex) { Log.Warn("Размер игры: " + ex.Message); DiskSizeText = "—"; }
+    }
+
     public List<InfoRow> InfoRows
     {
         get
@@ -434,6 +505,11 @@ public sealed partial class GameDetailViewModel : ObservableObject
                 rows.Add(new InfoRow("Альтернативные названия", alt.Count > 0 ? string.Join("\n", alt) : "—"));
                 rows.Add(new InfoRow("Разработчик", Join(m.Developers)));
                 rows.Add(new InfoRow("Издатель", Join(m.Publishers)));
+                if (Game.Release is { } rel)
+                {
+                    rows.Add(new InfoRow("Релиз VNDB", rel.Title + "\n" + Fluo.App.Dialogs.ReleasePickerDialog.LanguagesText(rel), rel.Url));
+                    rows.Add(new InfoRow("Relation", Fluo.App.Dialogs.ReleasePickerDialog.RelationName(rel.Rtype)));
+                }
                 rows.Add(new InfoRow("Дата выхода", Format.Released(m.Released)));
                 rows.Add(new InfoRow("Рейтинг VNDB", m.Rating10 is double r ? $"{r:0.00} / 10 ({m.VoteCount} голосов)" : "—"));
                 rows.Add(new InfoRow("Продолжительность", m.LengthMinutes is int lm && lm > 0 ? $"≈ {lm / 60} ч {lm % 60} мин (по голосам VNDB)" : Format.LengthCategory(m.LengthCategory)));
@@ -444,8 +520,11 @@ public sealed partial class GameDetailViewModel : ObservableObject
                 rows.Add(new InfoRow("VNDB", Game.VndbUrl, Game.VndbUrl));
                 rows.Add(new InfoRow("Данные VNDB обновлены", Format.Date(Game.MetaUpdatedUtc ?? m.FetchedUtc)));
             }
+            if (Game.Translators.Count > 0)
+                rows.Add(new InfoRow("Переводчик", string.Join(", ", Game.Translators) + (string.IsNullOrWhiteSpace(Game.TranslatorManual) ? "" : "  (указан вручную)")));
             rows.Add(new InfoRow("Движок (определён локально)", Game.Engine ?? "—"));
             rows.Add(new InfoRow("Папка игры", Game.FolderPath + (Game.IsMissing ? "  (не найдена)" : "")));
+            rows.Add(new InfoRow("Размер на диске", DiskSizeText));
             rows.Add(new InfoRow("Исполняемый файл", Game.ResolveExe() ?? "не задан"));
             rows.Add(new InfoRow("Добавлена в библиотеку", Format.Date(Game.DateAddedUtc)));
             return rows;
@@ -631,6 +710,8 @@ public sealed partial class GameDetailViewModel : ObservableObject
     [RelayCommand] private void Identify() => GameActions.Identify(Game);
     [RelayCommand] private Task RefreshMeta() => GameActions.RefreshMetaAsync(Game, true);
     [RelayCommand] private void ChangeCover() => GameActions.ChangeCover(Game);
+    [RelayCommand] private void PickArt(string? kind) =>
+        Fluo.App.Dialogs.ArtPickerDialog.Show(Game, kind == "banner" ? Fluo.Core.Media.ArtKind.Banner : Fluo.Core.Media.ArtKind.Cover);
     [RelayCommand] private Task ResetCover() => GameActions.ResetCoverAsync(Game);
     [RelayCommand] private void ChangeBanner() => GameActions.ChangeBanner(Game);
     [RelayCommand] private Task ResetBanner() => GameActions.ResetBannerAsync(Game);

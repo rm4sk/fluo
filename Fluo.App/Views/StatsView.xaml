@@ -115,7 +115,7 @@
                 <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StatCardTemplate}" Margin="0,18,0,0" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <c:AdaptiveGrid MinColumnWidth="188" MaxColumns="5" Spacing="14"/>
+                            <c:AdaptiveGrid MinColumnWidth="176" MaxColumns="6" Spacing="14"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>

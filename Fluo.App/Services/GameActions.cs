@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Fluo.App.Dialogs;
@@ -67,6 +67,7 @@ public static class GameActions
         m.Items.Add(Item("Открыть папку игры", "\uE838", () => Shell.OpenFolder(g.FolderPath)));
         m.Items.Add(Item("Настройки запуска…", "\uE713", () => OpenTabRequested?.Invoke(g, "settings")));
         m.Items.Add(Item("Ярлык на рабочем столе (запуск через Fluo)", "\uE71B", () => CreateShortcut(g)));
+        m.Items.Add(Item("Обложка и баннер…", "\uEB9F", () => Dialogs.ArtPickerDialog.Show(g, Fluo.Core.Media.ArtKind.Cover)));
         if (g.VndbId != null) m.Items.Add(Item("Открыть на VNDB", "\uE774", () => Shell.OpenUrl(g.VndbUrl)));
         m.Items.Add(Item(g.VndbId == null ? "Определить игру (VNDB)…" : "Изменить привязку VNDB…", "\uE721", () => Identify(g)));
         if (g.VndbId != null) m.Items.Add(Item("Обновить данные VNDB", "\uE72C", () => _ = RefreshMetaAsync(g, true)));

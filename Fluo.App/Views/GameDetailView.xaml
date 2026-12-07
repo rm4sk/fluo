@@ -1,4 +1,4 @@
-<UserControl x:Class="Fluo.App.Views.GameDetailView"
+﻿<UserControl x:Class="Fluo.App.Views.GameDetailView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Fluo.App.ViewModels"
@@ -25,7 +25,8 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
             <!-- ================= Шапка с баннером ================= -->
-            <Grid Height="420">
+            <Grid Height="420" Background="Transparent" MouseLeftButtonDown="OnBannerMouseDown" ContextMenuOpening="OnBannerMenu">
+                <Grid.ContextMenu><ContextMenu/></Grid.ContextMenu>
                 <Image Source="{Binding Banner}" Stretch="UniformToFill" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality">
                     <Image.Style>
                         <Style TargetType="Image">
@@ -55,7 +56,10 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <!-- Обложка -->
-                    <Grid Width="220" Height="312" VerticalAlignment="Bottom">
+                    <Grid Width="220" Height="312" VerticalAlignment="Bottom" Cursor="Hand" Background="Transparent"
+                          MouseLeftButtonDown="OnCoverMouseDown" ContextMenuOpening="OnCoverMenu"
+                          ToolTip="Двойной щелчок или правая кнопка — выбрать обложку">
+                        <Grid.ContextMenu><ContextMenu/></Grid.ContextMenu>
                         <Grid.Effect>
                             <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.55"/>
                         </Grid.Effect>
@@ -91,6 +95,37 @@
                         <TextBlock Text="{Binding AltTitle}" Foreground="{DynamicResource SubTextBrush}" FontSize="15" Margin="0,2,0,0"
                                    Visibility="{Binding AltTitle, Converter={StaticResource StrToVis}}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
+                        <!-- Релиз VNDB / переводчик -->
+                        <WrapPanel Margin="0,4,0,0">
+                            <TextBlock Text="{Binding ReleaseLine}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       ToolTip="{Binding ReleaseToolTip}" Visibility="{Binding HasReleaseLine, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="12" Command="{Binding ChooseReleaseCommand}"
+                                    Visibility="{Binding HasVndb, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Выбрать издание VNDB: перевод (в том числе машинный), Relation и переводчик">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8EC;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Релиз VNDB…"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLoadingReleases}" Value="True">
+                                                        <Setter Property="Text" Value="Загрузка релизов…"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="12" Command="{Binding EditTranslatorCommand}"
+                                    ToolTip="Указать переводчика вручную (если релиза нет в VNDB)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Переводчик…" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
 
                         <!-- Кнопки действий -->
                         <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
@@ -692,6 +727,7 @@
                         <StackPanel>
                             <TextBlock Text="Оформление и папка" Style="{StaticResource H3}" Margin="0,0,0,10"/>
                             <Button Content="Переименовать игру…" Command="{Binding RenameCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+                            <Button Content="Обложка и баннер из VNDB / SteamGridDB…" Command="{Binding PickArtCommand}" CommandParameter="cover" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
                             <Button Content="Заменить обложку…" Command="{Binding ChangeCoverCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
                             <Button Content="Вернуть обложку VNDB" Command="{Binding ResetCoverCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
                             <Button Content="Заменить баннер…" Command="{Binding ChangeBannerCommand}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>

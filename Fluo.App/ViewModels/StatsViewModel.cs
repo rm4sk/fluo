@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluo.App.Controls;
@@ -103,6 +103,37 @@ public sealed partial class StatsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Размер папок всех игр и хранилища скриншотов — в фоне, после основных показателей.</summary>
+    private async Task LoadSizesAsync(int ver, bool includeHidden)
+    {
+        var folders = AppServices.Library.Games.Where(g => (includeHidden || !g.Hidden) && !g.IsMissing)
+            .Select(g => g.FolderPath.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        try
+        {
+            var (games, counted, shots) = await Task.Run(() =>
+            {
+                long sum = 0;
+                // вложенные папки (игра внутри папки другой игры) не считаем дважды
+                var roots = new List<string>();
+                foreach (var f in folders.OrderBy(f => f.Length))
+                    if (!roots.Any(r => f.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase))) roots.Add(f);
+                foreach (var f in roots)
+                    if (Fluo.Core.Library.FolderSize.Compute(f) is long b) sum += b;
+                Fluo.Core.Library.FolderSize.Invalidate(AppPaths.ScreenshotsDir);
+                var sh = Fluo.Core.Library.FolderSize.Compute(AppPaths.ScreenshotsDir) ?? 0;
+                return (sum, folders.Count, sh);
+            });
+            if (ver != _version) return;
+            var list = Cards.ToList();
+            int i = list.FindIndex(c => c.Title == "Место на диске");
+            if (i >= 0) list[i] = list[i] with { Value = Format.FileSize(games), Sub = $"{counted} {Format.Plural(counted, "игра", "игры", "игр")} · папки игр" };
+            i = list.FindIndex(c => c.Title == "Скриншоты на диске");
+            if (i >= 0) list[i] = list[i] with { Value = Format.FileSize(shots), Sub = "хранилище Fluo" };
+            Cards = list;
+        }
+        catch (Exception ex) { Log.Warn("Размер на диске: " + ex.Message); }
+    }
+
     /// <summary>Временные показатели в точных секундах (в StatisticsService часы округлены до 0,1 — короткие сессии там превращаются в ноль).</summary>
     private sealed class ExactTime
     {
@@ -186,7 +217,10 @@ public sealed partial class StatsViewModel : ObservableObject
                 st.RatedGames > 0 ? $"по {st.RatedGames} {Format.Plural(st.RatedGames, "оценке", "оценкам", "оценкам")}" : "оценок пока нет"),
             new("\uE71B", "Связано с VNDB", Num(st.LinkedToVndb), total > 0 ? $"из {total} · {Pct(st.LinkedToVndb, total)}" : null),
             new("\uE722", "Скриншотов", Num(st.ScreenshotsCount), "в галереях игр"),
+            new("\uEDA2", "Место на диске", "…", "подсчёт размера игр"),
+            new("\uEB9F", "Скриншоты на диске", "…", "подсчёт"),
         };
+        _ = LoadSizesAsync(_version, includeHidden);
 
         TopGenres = st.TopGenres.Select(c => new ChartItem(c.Label, c.Value, Num(c.Value), $"{c.Label}: {Games(c.Value)}")).ToList();
         (GenreHours, _) = TimeItems(ex.GenreSeconds);

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace Fluo.Core.Data;
@@ -13,7 +13,7 @@ public sealed partial class Database
     public string FilePath { get; }
 
     /// <summary>Текущая версия схемы. При изменении схемы добавляйте новую миграцию в Migrations.</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     /// <summary>Вызывается после каждого UpdateGame (используется синхронизацией VNDB для обнаружения локальных изменений).</summary>
     public event Action<Models.Game>? GameSaved;
@@ -165,6 +165,12 @@ public sealed partial class Database
         {
             "ALTER TABLE games ADD COLUMN steam_app_id INTEGER",
             "ALTER TABLE games ADD COLUMN launch_via_steam INTEGER NOT NULL DEFAULT 1",
+        },
+        // v5 — выбранный релиз VNDB и переводчик (Fluo 1.5.1)
+        new[]
+        {
+            "ALTER TABLE games ADD COLUMN release_info TEXT",
+            "ALTER TABLE games ADD COLUMN translator TEXT",
         },
     };
 

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -78,6 +78,56 @@ public partial class MainWindow : Window
             if (ViewModel.CurrentPage != ViewModel.Library) ViewModel.GoHome();
             ViewModel.Library.SelectedCategory = item;
         }
+    }
+
+    /// <summary>Меню «Показать или скрыть категории»: галочка — категория видна; «Автоматически» — пустые скрываются сами.</summary>
+    private void OnCategoriesMenu(object sender, RoutedEventArgs e)
+    {
+        var lib = ViewModel.Library;
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var c in lib.Categories.Where(c => c.Key != "all"))
+        {
+            var pinned = c.Pinned;
+            var mi = new MenuItem
+            {
+                Header = c.Name + (pinned == null ? (c.Count > 0 ? "" : "  (пусто — скрыта)") : pinned.Value ? "  · всегда" : "  · скрыта вручную"),
+                IsCheckable = true,
+                IsChecked = c.IsVisible,
+                StaysOpenOnClick = true,
+            };
+            var key = c.Key;
+            mi.Click += (_, _) =>
+            {
+                lib.SetCategoryVisibility(key, mi.IsChecked);
+                var item = lib.Categories.First(x => x.Key == key);
+                mi.Header = item.Name + (mi.IsChecked ? "  · всегда" : "  · скрыта вручную");
+            };
+            menu.Items.Add(mi);
+        }
+        menu.Items.Add(new Separator());
+        var auto = new MenuItem { Header = "Автоматически: скрывать пустые категории" };
+        auto.Click += (_, _) => lib.ResetCategoryVisibility();
+        menu.Items.Add(auto);
+        menu.IsOpen = true;
+    }
+
+    private void OnCategoryItemMenu(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: SidebarItem item } fe) { e.Handled = true; return; }
+        var lib = ViewModel.Library;
+        var menu = new ContextMenu();
+        if (item.Key == "all") { e.Handled = true; return; }
+        var hide = new MenuItem { Header = "Скрыть категорию" };
+        hide.Click += (_, _) => lib.SetCategoryVisibility(item.Key, false);
+        menu.Items.Add(hide);
+        var always = new MenuItem { Header = "Показывать, даже если пусто", IsCheckable = true, IsChecked = item.Pinned == true };
+        always.Click += (_, _) => lib.SetCategoryVisibility(item.Key, always.IsChecked ? true : null);
+        menu.Items.Add(always);
+        menu.Items.Add(new Separator());
+        var all = new MenuItem { Header = "Настроить категории…" };
+        all.Click += (_, _) => OnCategoriesMenu(fe, new RoutedEventArgs());
+        menu.Items.Add(all);
+        fe.ContextMenu = menu;
     }
 
     private void OnRenameCollection(object sender, RoutedEventArgs e)

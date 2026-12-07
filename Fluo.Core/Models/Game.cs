@@ -1,4 +1,4 @@
-namespace Fluo.Core.Models;
+﻿namespace Fluo.Core.Models;
 
 /// <summary>Статус прохождения.</summary>
 public enum GameStatus
@@ -49,6 +49,16 @@ public sealed class Game
     /// <summary>Запускать через клиент Steam (для активности на аккаунте). Только для игр со SteamAppId.</summary>
     public bool LaunchViaSteam { get; set; } = true;
     public IdentifyState IdentifyState { get; set; }
+    /// <summary>Выбранный пользователем релиз VNDB (перевод, в том числе машинный).</summary>
+    public ReleaseInfo? Release { get; set; }
+    /// <summary>Переводчик, указанный вручную (перекрывает издателя выбранного релиза).</summary>
+    public string? TranslatorManual { get; set; }
+
+    /// <summary>Переводчик(и): вручную или издатели выбранного релиза.</summary>
+    public IReadOnlyList<string> Translators =>
+        !string.IsNullOrWhiteSpace(TranslatorManual)
+            ? TranslatorManual!.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : Release?.Publishers ?? (IReadOnlyList<string>)Array.Empty<string>();
     public DateTime? MetaUpdatedUtc { get; set; }
 
     public GameStatus Status { get; set; }
@@ -119,4 +129,25 @@ public sealed class Game
             return set;
         }
     }
+}
+
+/// <summary>Релиз VNDB (издание): язык, тип (Relation), издатель/переводчик.</summary>
+public sealed class ReleaseInfo
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    /// <summary>Relation в VNDB: complete / partial / trial.</summary>
+    public string? Rtype { get; set; }
+    public List<string> Languages { get; set; } = new();
+    /// <summary>Машинный перевод.</summary>
+    public bool Mtl { get; set; }
+    public bool Official { get; set; } = true;
+    public bool Patch { get; set; }
+    public bool Freeware { get; set; }
+    public string? Released { get; set; }
+    public List<string> Platforms { get; set; } = new();
+    public List<string> Publishers { get; set; } = new();
+    public List<string> Developers { get; set; } = new();
+    public int? MinAge { get; set; }
+    public string Url => "https://vndb.org/" + Id;
 }

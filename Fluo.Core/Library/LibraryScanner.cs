@@ -18,8 +18,14 @@ public sealed class ScanResult
     public List<string> Errors { get; } = new();
     /// <summary>Новые игры из библиотек Steam (ещё не проверены на «визуальную новеллу»).</summary>
     public List<SteamApp> SteamCandidates { get; } = new();
-    /// <summary>Игры библиотеки, найденные в папке Steam, у которых ещё не записан AppID.</summary>
+    /// <summary>Игры библиотеки, лежащие в папке Steam (с AppID из манифеста) — проверяются на «визуальную новеллу».</summary>
     public List<(Game game, int appId)> SteamKnown { get; } = new();
+    /// <summary>Ложные записи, добавленные старыми версиями: сама папка библиотеки Steam / steamapps / common как «игра».</summary>
+    public List<Game> SteamBogus { get; } = new();
+    /// <summary>Игры Steam в библиотеке, которые не являются визуальными новеллами (заполняется LibraryService).</summary>
+    public List<Game> SteamNonVnInLibrary { get; } = new();
+    /// <summary>Игры, которые нужно заново определить в VNDB (по Steam AppID).</summary>
+    public List<Game> ToIdentify { get; } = new();
     public int FoldersChecked { get; set; }
 }
 
@@ -97,6 +103,59 @@ public static class LibraryScanner
         return result;
     }
 
+    /// <summary>
+    /// Библиотеки Steam в директории сканирования: сама директория (Steam, SteamLibrary, steamapps, steamapps\common)
+    /// или её подпапки до двух уровней (D:\ → D:\SteamLibrary, D:\Games\SteamLibrary).
+    /// root — корень библиотеки (папка, содержащая steamapps), common — steamapps\common.
+    /// </summary>
+    public static List<(string root, string common, bool isRootItself)> FindSteamLibraries(string scanRoot)
+    {
+        var list = new List<(string, string, bool)>();
+        if (SteamLibrary.FindCommonDir(scanRoot) is { } c0)
+        {
+            list.Add((Path.GetDirectoryName(Path.GetDirectoryName(c0)!)!, c0, true));
+            return list;
+        }
+        void Probe(string dir, int level)
+        {
+            IEnumerable<string> subs;
+            try { subs = Directory.GetDirectories(dir); } catch { return; }
+            foreach (var sub in subs)
+            {
+                var name = Path.GetFileName(sub);
+                if (name.StartsWith('$') || name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)) continue;
+                var common = Path.Combine(sub, "steamapps", "common");
+                bool hasCommon;
+                try { hasCommon = Directory.Exists(common); } catch { hasCommon = false; }
+                if (hasCommon) list.Add((sub.TrimEnd('\\'), common, false));
+                else if (level > 0) Probe(sub, level - 1);
+            }
+        }
+        Probe(scanRoot, 1);
+        return list;
+    }
+
+    private static void ScanSteamLibrary((string root, string common, bool isRootItself) lib, IReadOnlyCollection<string> excluded,
+        Dictionary<string, Game> known, ScanResult res, CancellationToken ct)
+    {
+        // Ложные записи старых версий: папка библиотеки / steamapps / common целиком как одна «игра»
+        foreach (var bogus in new[] { lib.root, Path.Combine(lib.root, "steamapps"), lib.common })
+            if (known.TryGetValue(Database.FolderKey(bogus), out var bg) && !res.SteamBogus.Contains(bg)) res.SteamBogus.Add(bg);
+
+        var queued = new HashSet<int>(res.SteamCandidates.Select(a => a.AppId));
+        foreach (var app in SteamLibrary.ReadApps(lib.common))
+        {
+            ct.ThrowIfCancellationRequested();
+            res.FoldersChecked++;
+            if (IsExcluded(app.Folder, excluded)) continue;
+            if (known.TryGetValue(Database.FolderKey(app.Folder), out var g))
+            {
+                if (!res.SteamKnown.Any(k => k.game.Id == g.Id)) res.SteamKnown.Add((g, app.AppId));
+            }
+            else if (queued.Add(app.AppId)) res.SteamCandidates.Add(app);
+        }
+    }
+
     public static ScanResult Scan(IReadOnlyCollection<string> roots, IReadOnlyCollection<string> excluded, IReadOnlyList<Game> existing, int depth, CancellationToken ct, IProgress<string>? progress = null, bool steamMode = false)
     {
         var res = new ScanResult();
@@ -117,24 +176,21 @@ public static class LibraryScanner
             ct.ThrowIfCancellationRequested();
             if (!Directory.Exists(root)) { res.Errors.Add($"Директория недоступна: {root}"); continue; }
             progress?.Report($"Сканирование {root}…");
-            // Библиотека Steam: игры берутся из манифестов appmanifest_*.acf, а не по поиску exe
-            if (steamMode && SteamLibrary.FindCommonDir(root) is { } common)
+            // Библиотеки Steam: сама директория или вложенные в неё (например, G:\ → G:\SteamLibrary).
+            // Игры берутся из манифестов appmanifest_*.acf, а не по поиску exe.
+            var rootExcluded = excluded;
+            if (steamMode)
             {
-                var queued = new HashSet<int>(res.SteamCandidates.Select(a => a.AppId));
-                foreach (var app in SteamLibrary.ReadApps(common))
+                var libs = FindSteamLibraries(root);
+                foreach (var lib in libs)
                 {
-                    ct.ThrowIfCancellationRequested();
-                    res.FoldersChecked++;
-                    if (IsExcluded(app.Folder, excluded)) continue;
-                    if (known.TryGetValue(Database.FolderKey(app.Folder), out var g))
-                    {
-                        if (g.SteamAppId != app.AppId) res.SteamKnown.Add((g, app.AppId));
-                    }
-                    else if (queued.Add(app.AppId)) res.SteamCandidates.Add(app);
+                    ScanSteamLibrary(lib, excluded, known, res, ct);
                 }
-                continue;
+                if (libs.Any(l => l.isRootItself))
+                    continue;
+                if (libs.Count > 0) rootExcluded = excluded.Concat(libs.Select(l => l.root)).ToList();
             }
-            foreach (var folder in FindGameFolders(root, excluded, depth, ct))
+            foreach (var folder in FindGameFolders(root, rootExcluded, depth, ct))
             {
                 ct.ThrowIfCancellationRequested();
                 res.FoldersChecked++;

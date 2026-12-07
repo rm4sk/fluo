@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace Fluo.Core.Updates;
@@ -97,6 +97,52 @@ public static class UpdateService
             Log.Error("Проверка обновлений", ex);
             return new(UpdateCheckStatus.Error, Error: ex.Message);
         }
+    }
+
+    private static readonly HttpClient DownloadHttp = CreateDownloadClient();
+
+    private static HttpClient CreateDownloadClient()
+    {
+        var h = new HttpClient { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        h.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Fluo", CurrentVersion.ToString(3)));
+        return h;
+    }
+
+    /// <summary>Скачивает файл релиза в папку назначения. Уже скачанный файл нужного размера повторно не загружается.</summary>
+    public static async Task<string> DownloadAsync(ReleaseAsset asset, string destDir, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(destDir);
+        var path = Path.Combine(destDir, Path.GetFileName(asset.Name));
+        if (File.Exists(path) && asset.Size > 0 && new FileInfo(path).Length == asset.Size) { progress?.Report(1); return path; }
+        var part = path + ".part";
+        using (var resp = await DownloadHttp.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            resp.EnsureSuccessStatusCode();
+            var total = resp.Content.Headers.ContentLength ?? asset.Size;
+            await using var src = await resp.Content.ReadAsStreamAsync(ct);
+            await using var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
+            var buf = new byte[1 << 16];
+            long done = 0; int n; double last = -1;
+            while (true)
+            {
+                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                readCts.CancelAfter(TimeSpan.FromSeconds(60));
+                n = await src.ReadAsync(buf, readCts.Token);
+                if (n <= 0) break;
+                await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                done += n;
+                if (total > 0)
+                {
+                    var f = (double)done / total;
+                    if (f - last >= 0.01) { last = f; progress?.Report(f); }
+                }
+            }
+            if (asset.Size > 0 && done != asset.Size)
+                throw new IOException($"Файл скачан не полностью ({done} из {asset.Size} байт).");
+        }
+        File.Move(part, path, true);
+        progress?.Report(1);
+        return path;
     }
 
     /// <summary>«v1.2.3», «1.2», «Fluo-1.2.3-beta» → 1.2.3.</summary>

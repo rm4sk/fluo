@@ -30,6 +30,12 @@ public sealed class AppSettings
     public bool SteamDetectVn { get; set; } = true;
     /// <summary>Кэш: Steam AppID, которые не нашлись в VNDB (не VN), и когда это проверено. Перепроверка раз в 30 дней.</summary>
     public Dictionary<int, DateTime> SteamNonVnChecked { get; set; } = new();
+    /// <summary>Кэш: Steam AppID → id VN в VNDB (игра — визуальная новелла).</summary>
+    public Dictionary<int, string> SteamVnCache { get; set; } = new();
+    /// <summary>Игры Steam (не VN), которые пользователь решил оставить в библиотеке — не предлагать убрать снова.</summary>
+    public List<long> SteamNonVnKept { get; set; } = new();
+    /// <summary>Видимость категорий боковой панели: нет ключа — автоматически (пустые скрыты), true — всегда показывать, false — скрыть.</summary>
+    public Dictionary<string, bool> SidebarCategoryVisibility { get; set; } = new();
 
     // VNDB
     public bool VndbAutoIdentify { get; set; } = true;
@@ -81,6 +87,8 @@ public sealed class AppSettings
 
     // Обновления (GitHub Releases)
     public bool CheckUpdatesOnStartup { get; set; } = true;
+    /// <summary>Скачивать новую версию в фоне и устанавливать её при закрытии Fluo.</summary>
+    public bool AutoInstallUpdates { get; set; }
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string? SkippedUpdateVersion { get; set; }
 

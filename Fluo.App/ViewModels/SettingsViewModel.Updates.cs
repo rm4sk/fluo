@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Fluo.App.Services;
 using Fluo.Core;
@@ -10,6 +10,10 @@ namespace Fluo.App.ViewModels;
 public sealed partial class SettingsViewModel
 {
     public bool CheckUpdatesOnStartup { get => S.CheckUpdatesOnStartup; set => Set(S.CheckUpdatesOnStartup, value, s => s.CheckUpdatesOnStartup = value); }
+    public bool AutoInstallUpdates { get => S.AutoInstallUpdates; set => Set(S.AutoInstallUpdates, value, s => s.AutoInstallUpdates = value); }
+
+    [ObservableProperty] private bool _isDownloadingUpdate;
+    [ObservableProperty] private string _downloadUpdateText = "Скачать и установить";
 
     public string CurrentVersionText => "Установлена версия " + UpdateService.CurrentVersion.ToString(3);
     public bool UpdatesConfigured => !string.IsNullOrWhiteSpace(UpdateService.GitHubRepo);
@@ -67,14 +71,39 @@ public sealed partial class SettingsViewModel
         if (!string.IsNullOrWhiteSpace(url)) Shell.OpenUrl(url);
     }
 
-    /// <summary>Скачивание выполняет браузер пользователя: прямая ссылка на файл установщика/архива из релиза.</summary>
+    /// <summary>Скачивает подходящий файл релиза (установщик или portable-архив), затем перезапускает Fluo уже обновлённым.</summary>
     [RelayCommand]
-    private void DownloadUpdate()
+    private async Task DownloadUpdateAsync()
     {
         var u = AvailableUpdate;
-        if (u == null) return;
-        var asset = u.PickAsset(AppPaths.IsPortable);
-        Shell.OpenUrl(asset?.Url ?? u.PageUrl);
+        if (u == null || IsDownloadingUpdate) return;
+        if (u.PickAsset(AppPaths.IsPortable) == null) { Shell.OpenUrl(u.PageUrl); return; }
+        IsDownloadingUpdate = true;
+        try
+        {
+            var progress = new Progress<double>(f => DownloadUpdateText = $"Скачивание… {f * 100:0}%");
+            DownloadUpdateText = "Скачивание…";
+            if (!await UpdateInstaller.PrepareAsync(u, progress)) { Shell.OpenUrl(u.PageUrl); return; }
+            DownloadUpdateText = "Установить и перезапустить";
+            if (AppServices.Sessions.Active.Count > 0)
+            {
+                AppServices.Toasts.Show("Обновление скачано", "Сейчас запущена игра. Установите обновление после окончания сессии или просто закройте Fluo.",
+                    ToastKind.Info, seconds: 8);
+                UpdateInstaller.InstallOnExitRequested = true;
+                return;
+            }
+            var c = Fluo.App.Dialogs.Dialogs.Choose("Установить обновление",
+                $"Fluo {u.Version.ToString(3)} скачан. Программа закроется, обновится и запустится снова. Библиотека, настройки и история сохраняются.",
+                "Установить сейчас", "Позже (при закрытии Fluo)");
+            if (c == 0) UpdateInstaller.InstallNow();
+            else if (c == 1) UpdateInstaller.InstallOnExitRequested = true;
+        }
+        catch (Exception ex)
+        {
+            DownloadUpdateText = "Скачать и установить";
+            AppServices.Toasts.Show("Не удалось скачать обновление", ex.Message, ToastKind.Error, "Страница релиза", () => Shell.OpenUrl(u.PageUrl), 10);
+        }
+        finally { IsDownloadingUpdate = false; }
     }
 
     [RelayCommand]

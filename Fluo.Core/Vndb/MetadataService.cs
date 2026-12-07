@@ -1,4 +1,4 @@
-using Fluo.Core.Data;
+﻿using Fluo.Core.Data;
 using Fluo.Core.Library;
 using Fluo.Core.Media;
 using Fluo.Core.Models;
@@ -135,11 +135,15 @@ public sealed class MetadataService
     }
 
     /// <summary>Привязка игры к VNDB ID: загрузка метаданных, обложки и баннера.</summary>
+    /// <summary>Все релизы VN в VNDB (включая машинные переводы и неофициальные).</summary>
+    public Task<List<ReleaseInfo>> GetReleasesAsync(string vndbId, CancellationToken ct) => _client.GetReleasesAsync(vndbId, ct);
+
     public async Task LinkAsync(Game g, string vndbId, CancellationToken ct, bool keepTitle = false)
     {
         var meta = await _client.GetVnAsync(vndbId, ct) ?? throw new VndbException($"VN {vndbId} не найдена в VNDB", false);
         _db.SaveMeta(meta);
         var changedVn = g.VndbId != meta.VndbId;
+        if (changedVn) g.Release = null;   // релиз относится к прежней VN
         g.VndbId = meta.VndbId;
         g.Meta = meta;
         if (!keepTitle) g.Title = PickTitle(meta);
@@ -215,6 +219,7 @@ public sealed class MetadataService
     public void Unlink(Game g)
     {
         g.VndbId = null;
+        g.Release = null;
         g.Meta = null;
         g.IdentifyState = IdentifyState.Manual;
         g.MetaUpdatedUtc = null;

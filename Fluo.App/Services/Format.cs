@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace Fluo.App.Services;
 
@@ -32,7 +32,10 @@ public static class Format
     public static string Date(DateTime? utc) => utc == null ? "—" : utc.Value.ToLocalTime().ToString("d MMMM yyyy, HH:mm", Ru);
 
     public static string FileSize(long bytes) =>
-        bytes < 1024 ? $"{bytes} Б" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0} КБ" : $"{bytes / 1024.0 / 1024.0:0.0} МБ";
+        bytes < 1024 ? $"{bytes} Б" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0} КБ"
+        : bytes < 1024L * 1024 * 1024 ? (bytes / 1024.0 / 1024.0).ToString("0.0", Ru) + " МБ"
+        : bytes < 1024L * 1024 * 1024 * 1024 ? (bytes / 1024.0 / 1024.0 / 1024.0).ToString("0.00", Ru) + " ГБ"
+        : (bytes / 1024.0 / 1024.0 / 1024.0 / 1024.0).ToString("0.00", Ru) + " ТБ";
 
     public static string Plural(int n, string one, string few, string many)
     {

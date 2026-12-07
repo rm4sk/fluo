@@ -94,13 +94,8 @@ public sealed class LibraryService
         var result = await Task.Run(() => LibraryScanner.Scan(roots, excluded, existing, s.ScanDepth, ct, progress, s.SteamDetectVn), ct);
 
         var added = new List<Game>();
-        if (result.SteamCandidates.Count > 0)
-            await AddSteamVisualNovelsAsync(result, added, progress, ct);
-        foreach (var (game, appId) in result.SteamKnown)
-        {
-            game.SteamAppId = appId;
-            try { _db.UpdateGame(game); GameUpdated?.Invoke(game); } catch (Exception ex) { result.Errors.Add(ex.Message); }
-        }
+        if (result.SteamCandidates.Count > 0 || result.SteamKnown.Count > 0)
+            await ProcessSteamAsync(result, added, progress, ct);
         foreach (var c in result.NewFolders)
         {
             try { added.Add(AddFolder(c.Folder, c.Detection)); }
@@ -120,33 +115,63 @@ public sealed class LibraryService
     }
 
     /// <summary>
-    /// Игры из папки Steam: в библиотеку попадают только визуальные новеллы — те, чей AppID есть у релизов VNDB.
-    /// Ответ «не VN» кэшируется на 30 дней; если VNDB недоступен, проверка повторится при следующем сканировании.
+    /// Какие из Steam AppID — визуальные новеллы (appid → id VN). Ответы кэшируются: «VN» — навсегда, «не VN» — на 30 дней.
+    /// null — VNDB недоступен (проверка повторится при следующем сканировании).
     /// </summary>
-    private async Task AddSteamVisualNovelsAsync(ScanResult result, List<Game> added, IProgress<string>? progress, CancellationToken ct)
+    private async Task<Dictionary<int, string>?> ResolveSteamAsync(IReadOnlyCollection<int> appIds, ScanResult result, CancellationToken ct)
     {
         var s = _settings.Current;
         var now = DateTime.UtcNow;
-        var toCheck = result.SteamCandidates
-            .Where(a => !(s.SteamNonVnChecked.TryGetValue(a.AppId, out var t) && now - t < TimeSpan.FromDays(30)))
-            .ToList();
-        if (toCheck.Count == 0) return;
-        if (SteamVnResolver == null) return;
-        progress?.Report($"Steam: поиск визуальных новелл среди {toCheck.Count} игр…");
-        Dictionary<int, string> vns;
-        try { vns = await SteamVnResolver(toCheck.Select(a => a.AppId).ToList(), ct); }
+        var map = new Dictionary<int, string>();
+        var unknown = new List<int>();
+        foreach (var id in appIds.Distinct())
+        {
+            if (s.SteamVnCache.TryGetValue(id, out var vn)) map[id] = vn;
+            else if (!(s.SteamNonVnChecked.TryGetValue(id, out var t) && now - t < TimeSpan.FromDays(30))) unknown.Add(id);
+        }
+        if (unknown.Count == 0) return map;
+        if (SteamVnResolver == null) return null;
+        Dictionary<int, string> found;
+        try { found = await SteamVnResolver(unknown, ct); }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             Log.Warn("Steam: не удалось проверить игры по VNDB — " + ex.Message);
             result.Errors.Add("Steam: VNDB недоступен, игры из Steam будут проверены при следующем сканировании.");
-            return;
+            return null;
         }
-        var nonVn = toCheck.Where(a => !vns.ContainsKey(a.AppId)).ToList();
-        if (nonVn.Count > 0)
-            _settings.Update(x => { foreach (var a in nonVn) x.SteamNonVnChecked[a.AppId] = now; });
-        foreach (var app in toCheck.Where(a => vns.ContainsKey(a.AppId)))
+        _settings.Update(x =>
         {
+            foreach (var id in unknown)
+            {
+                if (found.TryGetValue(id, out var vn)) { x.SteamVnCache[id] = vn; x.SteamNonVnChecked.Remove(id); }
+                else x.SteamNonVnChecked[id] = now;
+            }
+        });
+        foreach (var kv in found) map[kv.Key] = kv.Value;
+        return map;
+    }
+
+    /// <summary>
+    /// Игры из библиотек Steam. Новые: добавляются только визуальные новеллы (AppID есть у релизов VNDB).
+    /// Уже добавленные (в т.ч. старыми версиями Fluo): новеллам ставится AppID и они заново определяются в VNDB по AppID,
+    /// не-новеллы теряют значок Steam и попадают в список «убрать из библиотеки?» (решает пользователь).
+    /// </summary>
+    private async Task ProcessSteamAsync(ScanResult result, List<Game> added, IProgress<string>? progress, CancellationToken ct)
+    {
+        var s = _settings.Current;
+        var ids = result.SteamCandidates.Select(a => a.AppId).Concat(result.SteamKnown.Select(k => k.appId)).ToList();
+        progress?.Report($"Steam: поиск визуальных новелл среди {ids.Distinct().Count()} игр…");
+        var vns = await ResolveSteamAsync(ids, result, ct);
+
+        // Ложные записи старых версий (папка Steam целиком как «игра») предлагаем убрать в любом случае
+        foreach (var bg in result.SteamBogus)
+            if (!s.SteamNonVnKept.Contains(bg.Id)) result.SteamNonVnInLibrary.Add(bg);
+        if (vns == null) return;
+
+        foreach (var app in result.SteamCandidates)
+        {
+            if (!vns.TryGetValue(app.AppId, out var vnId)) continue;
             try
             {
                 var det = await Task.Run(() => ExecutableDetector.Detect(app.Folder, s.ScanDepth), ct);
@@ -155,13 +180,40 @@ public sealed class LibraryService
                 if (!string.IsNullOrWhiteSpace(app.Name)) g.Title = app.Name;
                 _db.UpdateGame(g);
                 added.Add(g);
-                Log.Info($"Steam: визуальная новелла «{app.Name}» (app {app.AppId}, VNDB {vns[app.AppId]})");
+                Log.Info($"Steam: визуальная новелла «{app.Name}» (app {app.AppId}, VNDB {vnId})");
             }
             catch (Exception ex) { result.Errors.Add($"{app.Folder}: {ex.Message}"); }
         }
-        if (nonVn.Count > 0)
-            Log.Info("Steam: пропущены (нет в VNDB): " + string.Join(", ", nonVn.Select(a => $"{a.Name} ({a.AppId})")));
+        var skipped = result.SteamCandidates.Where(a => !vns.ContainsKey(a.AppId)).ToList();
+        if (skipped.Count > 0)
+            Log.Info("Steam: пропущены (нет в VNDB): " + string.Join(", ", skipped.Select(a => $"{a.Name} ({a.AppId})")));
+
+        foreach (var (g, appId) in result.SteamKnown)
+        {
+            bool changed = false;
+            if (vns.ContainsKey(appId))
+            {
+                if (g.SteamAppId != appId) { g.SteamAppId = appId; changed = true; }
+                if (g.VndbId == null && g.IdentifyState != IdentifyState.Manual)
+                {
+                    g.IdentifyState = IdentifyState.None;
+                    changed = true;
+                    result.ToIdentify.Add(g);
+                }
+            }
+            else
+            {
+                if (g.SteamAppId != null) { g.SteamAppId = null; changed = true; }
+                if (!s.SteamNonVnKept.Contains(g.Id)) result.SteamNonVnInLibrary.Add(g);
+            }
+            if (changed)
+                try { _db.UpdateGame(g); GameUpdated?.Invoke(g); } catch (Exception ex) { result.Errors.Add(ex.Message); }
+        }
     }
+
+    /// <summary>Пользователь решил оставить эти игры Steam (не VN) в библиотеке — больше не предлагать убрать.</summary>
+    public void KeepSteamNonVn(IEnumerable<Game> games) =>
+        _settings.Update(x => { foreach (var g in games) if (!x.SteamNonVnKept.Contains(g.Id)) x.SteamNonVnKept.Add(g.Id); });
 
     /// <summary>Удаление записи из библиотеки. Игровые файлы НЕ удаляются никогда.</summary>
     public void Remove(Game g, bool deleteLauncherFiles, bool excludeFromScan)

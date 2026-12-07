@@ -18,6 +18,10 @@ public sealed partial class SidebarItem : ObservableObject
     public bool IsCollection => Collection != null;
     [ObservableProperty] private int _count;
     [ObservableProperty] private bool _isSelected;
+    /// <summary>Показывать ли пункт в боковой панели (см. LibraryViewModel.UpdateCategoryVisibility).</summary>
+    [ObservableProperty] private bool _isVisible = true;
+    /// <summary>Ручная настройка: null — автоматически, true — всегда показывать, false — скрыть.</summary>
+    public bool? Pinned => AppServices.Settings.Current.SidebarCategoryVisibility.TryGetValue(Key, out var v) ? v : null;
 }
 
 public sealed partial class FilterChip : ObservableObject
@@ -42,6 +46,8 @@ public sealed partial class LibraryViewModel : ObservableObject
     public ObservableCollection<FilterChip> GenreChips { get; } = new();
     public ObservableCollection<FilterChip> TagChips { get; } = new();
     public List<string> Developers { get; private set; } = new();
+    /// <summary>Переводчики: из выбранных релизов VNDB и указанные вручную.</summary>
+    public List<string> Translators { get; private set; } = new();
 
     public static IReadOnlyList<SortOption> SortOptions { get; } = new[]
     {
@@ -65,6 +71,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private bool _filtersOpen;
     [ObservableProperty] private string _tagSearch = "";
     [ObservableProperty] private string? _developerFilter;
+    [ObservableProperty] private string? _translatorFilter;
     [ObservableProperty] private string _yearFrom = "";
     [ObservableProperty] private string _yearTo = "";
     [ObservableProperty] private double _minVndbRating;
@@ -116,6 +123,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         Add("s3", "Пройденные", "\uE73E");
         Add("s4", "Отложенные", "\uE81C");
         Add("s5", "Брошенные", ((char)0xE711).ToString());
+        Add("steam", "Steam VN", "\uE7FC");
         Add("review", "Требуют проверки VNDB", "\uE9CE");
         Add("missing", "Папка не найдена", "\uE7BA");
     }
@@ -184,6 +192,9 @@ public sealed partial class LibraryViewModel : ObservableObject
         }
         Developers = games.Where(g => g.Meta != null).SelectMany(g => g.Meta!.Developers).Distinct().OrderBy(x => x).ToList();
         OnPropertyChanged(nameof(Developers));
+        Translators = games.SelectMany(g => g.Translators).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
+        OnPropertyChanged(nameof(Translators));
+        if (TranslatorFilter != null && !Translators.Contains(TranslatorFilter, StringComparer.OrdinalIgnoreCase)) TranslatorFilter = null;
         OnPropertyChanged(nameof(VisibleTags));
     }
 
@@ -199,6 +210,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             case "added": return (DateTime.UtcNow - g.DateAddedUtc).TotalDays <= 30;
             case "review": return g.VndbId == null && g.IdentifyState is IdentifyState.Pending or IdentifyState.NotFound;
             case "missing": return g.IsMissing;
+            case "steam": return g.SteamAppId != null;
             default:
                 if (key.StartsWith('s') && int.TryParse(key[1..], out var st)) return (int)g.Status == st;
                 if (key.StartsWith('c') && long.TryParse(key[1..], out var cid))
@@ -212,6 +224,32 @@ public sealed partial class LibraryViewModel : ObservableObject
         var games = _items.Values.Select(i => i.Game).Where(VisibleByHidden).ToList();
         foreach (var c in Categories) c.Count = games.Count(g => MatchesCategory(g, c.Key));
         foreach (var c in CollectionItems) c.Count = games.Count(g => MatchesCategory(g, c.Key));
+        UpdateCategoryVisibility();
+    }
+
+    /// <summary>Пустые категории скрываются автоматически и появляются, как только в них есть игры. «Все игры» видны всегда.</summary>
+    public void UpdateCategoryVisibility()
+    {
+        foreach (var c in Categories)
+            c.IsVisible = c.Key == "all" || (c.Pinned ?? (c.Count > 0 || c.IsSelected));
+        if (SelectedCategory is { IsCollection: false, IsVisible: false }) SelectedCategory = Categories[0];
+    }
+
+    /// <summary>Ручная видимость категории: null — автоматически.</summary>
+    public void SetCategoryVisibility(string key, bool? visible)
+    {
+        AppServices.Settings.Update(s =>
+        {
+            if (visible == null) s.SidebarCategoryVisibility.Remove(key);
+            else s.SidebarCategoryVisibility[key] = visible.Value;
+        });
+        UpdateCategoryVisibility();
+    }
+
+    public void ResetCategoryVisibility()
+    {
+        AppServices.Settings.Update(s => s.SidebarCategoryVisibility.Clear());
+        UpdateCategoryVisibility();
     }
 
     private void ScheduleFilter()
@@ -222,6 +260,7 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => ScheduleFilter();
     partial void OnDeveloperFilterChanged(string? value) => ScheduleFilter();
+    partial void OnTranslatorFilterChanged(string? value) => ScheduleFilter();
     partial void OnYearFromChanged(string value) => ScheduleFilter();
     partial void OnYearToChanged(string value) => ScheduleFilter();
     partial void OnMinVndbRatingChanged(double value) => ScheduleFilter();
@@ -237,6 +276,8 @@ public sealed partial class LibraryViewModel : ObservableObject
         if (newValue != null) newValue.IsSelected = true;
         HeaderTitle = newValue?.Name ?? "Все игры";
         ApplyFilter();
+        // ушли с пустой категории — она может скрыться
+        if (oldValue is { IsCollection: false }) UpdateCategoryVisibility();
     }
 
     partial void OnSortChanged(SortOption value)
@@ -282,7 +323,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         var yFrom = ParseD(YearFrom); var yTo = ParseD(YearTo);
         var hMin = ParseD(MinHours); var hMax = ParseD(MaxHours);
 
-        int active = genres.Count + tags.Count + (DeveloperFilter != null ? 1 : 0) + (yFrom != null ? 1 : 0) + (yTo != null ? 1 : 0)
+        int active = genres.Count + tags.Count + (DeveloperFilter != null ? 1 : 0) + (TranslatorFilter != null ? 1 : 0) + (yFrom != null ? 1 : 0) + (yTo != null ? 1 : 0)
                      + (MinVndbRating > 0 ? 1 : 0) + (MinUserRating > 0 ? 1 : 0) + (hMin != null ? 1 : 0) + (hMax != null ? 1 : 0) + (FavoritesOnly ? 1 : 0);
         ActiveFilterCount = active;
 
@@ -293,11 +334,13 @@ public sealed partial class LibraryViewModel : ObservableObject
                 i.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 i.Game.FolderPath.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 (i.Game.Meta != null && (i.Game.Meta.AllNames().Any(n => n.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
-                                         i.Game.Meta.Developers.Any(d => d.Contains(q, StringComparison.OrdinalIgnoreCase)))));
+                                         i.Game.Meta.Developers.Any(d => d.Contains(q, StringComparison.OrdinalIgnoreCase)))) ||
+                i.Game.Translators.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
         }
         if (genres.Count > 0) src = src.Where(i => genres.All(gn => i.Game.Genres.Contains(gn)));
         if (tags.Count > 0) src = src.Where(i => i.Game.Meta != null && tags.All(t => i.Game.Meta.Tags.Any(x => x.Name == t)));
         if (DeveloperFilter != null) src = src.Where(i => i.Game.Meta?.Developers.Contains(DeveloperFilter) == true);
+        if (TranslatorFilter != null) src = src.Where(i => i.Game.Translators.Contains(TranslatorFilter, StringComparer.OrdinalIgnoreCase));
         if (yFrom != null) src = src.Where(i => i.Game.Year >= yFrom);
         if (yTo != null) src = src.Where(i => i.Game.Year <= yTo);
         if (MinVndbRating > 0) src = src.Where(i => i.Game.Meta?.Rating10 >= MinVndbRating);
@@ -322,6 +365,10 @@ public sealed partial class LibraryViewModel : ObservableObject
         Filtered = sorted.ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         BuildRows();
     }
+
+    /// <summary>Позиция прокрутки библиотеки — восстанавливается при возврате со страницы игры.</summary>
+    public double SavedGridOffset { get; set; }
+    public double SavedListOffset { get; set; }
 
     public void SetAvailableWidth(double w)
     {
@@ -348,6 +395,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         foreach (var c in GenreChips) c.IsChecked = false;
         foreach (var c in TagChips) c.IsChecked = false;
         DeveloperFilter = null;
+        TranslatorFilter = null;
         YearFrom = YearTo = MinHours = MaxHours = "";
         MinVndbRating = MinUserRating = 0;
         FavoritesOnly = false;

@@ -345,6 +345,12 @@
                     <c:SettingRow Title="Скриншот VNDB как баннер" Description="Использовать скриншот из VNDB в качестве баннера на странице игры (если баннер не выбран вручную).">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding VndbUseScreenshotAsBanner}"/>
                     </c:SettingRow>
+                    <c:SettingRow Title="SteamGridDB — API-ключ" Description="{Binding SgdbKeyStatus}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE8A7;" Content="Получить ключ" Command="{Binding OpenSgdbKeyPageCommand}" Margin="0,0,8,0"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE8D7;" Content="Указать…" Command="{Binding SetSgdbKeyCommand}"/>
+                        </StackPanel>
+                    </c:SettingRow>
                     <c:SettingRow Title="Язык названий" Description="Какое название из VNDB использовать для игр. Применяется при связывании и обновлении метаданных.">
                         <ComboBox Width="290" ItemsSource="{Binding TitleLanguages}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding VndbTitleLanguage}"/>
                     </c:SettingRow>

@@ -126,12 +126,12 @@ public partial class App : Application
         AppServices.Runtime.Play(g);
     }
 
-    /// <summary>Тихая проверка новой версии на GitHub при запуске (не чаще раза в сутки).</summary>
+    /// <summary>Тихая проверка новой версии на GitHub при запуске (не чаще раза в сутки). С автообновлением — фоновая загрузка.</summary>
     private static async Task CheckUpdatesOnStartupAsync()
     {
         var s = AppServices.Settings.Current;
-        if (!s.CheckUpdatesOnStartup || string.IsNullOrWhiteSpace(Fluo.Core.Updates.UpdateService.GitHubRepo)) return;
-        if (s.LastUpdateCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromHours(20)) return;
+        if ((!s.CheckUpdatesOnStartup && !s.AutoInstallUpdates) || string.IsNullOrWhiteSpace(Fluo.Core.Updates.UpdateService.GitHubRepo)) return;
+        if (!s.AutoInstallUpdates && s.LastUpdateCheckUtc is { } last && DateTime.UtcNow - last < TimeSpan.FromHours(20)) return;
         await Task.Delay(TimeSpan.FromSeconds(20));
         var r = await Fluo.Core.Updates.UpdateService.CheckAsync();
         if (r.Status == Fluo.Core.Updates.UpdateCheckStatus.Error) return;
@@ -140,8 +140,23 @@ public partial class App : Application
         var v = r.Update.Version.ToString(3);
         if (s.SkippedUpdateVersion == v) return;
         var page = r.Update.PageUrl;
+        if (AppServices.Settings.Current.AutoInstallUpdates)
+        {
+            try
+            {
+                if (await UpdateInstaller.PrepareAsync(r.Update))
+                {
+                    AppServices.Toasts.Show("Fluo " + v + " скачан",
+                        "Обновление установится при закрытии Fluo.", ToastKind.Success,
+                        "Перезапустить сейчас", () => { if (AppServices.Sessions.Active.Count == 0) UpdateInstaller.InstallNow();
+                            else AppServices.Toasts.Show("Сейчас запущена игра", "Обновление установится при закрытии Fluo.", ToastKind.Info, seconds: 5); }, 12);
+                    return;
+                }
+            }
+            catch (Exception ex) { Log.Warn("Автообновление: " + ex.Message); }
+        }
         AppServices.Toasts.Show("Доступно обновление Fluo " + v,
-            "Подробности и загрузка — в Настройки → Данные и о программе.", ToastKind.Info,
+            "Подробности и установка — в Настройки → Данные и о программе.", ToastKind.Info,
             "Открыть релиз", () => Shell.OpenUrl(page), 12);
     }
 
@@ -214,6 +229,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _maintenance?.Stop();
+        try { UpdateInstaller.InstallOnExit(); } catch (Exception ex) { Log.Error("Установка обновления при выходе", ex); }
         if (AppServices.Settings != null) AppServices.FlushVndbOnExit(TimeSpan.FromSeconds(6));
         if (AppServices.Settings != null) AppServices.Shutdown();
         Log.Info("Fluo завершён");

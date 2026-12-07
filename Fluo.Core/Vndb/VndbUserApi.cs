@@ -195,7 +195,7 @@ public static class VndbTokenStore
 
     private const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
 
-    private static byte[] Protect(byte[] input, bool encrypt)
+    internal static byte[] Protect(byte[] input, bool encrypt)
     {
         var inBlob = new DataBlob();
         var entBlob = new DataBlob();

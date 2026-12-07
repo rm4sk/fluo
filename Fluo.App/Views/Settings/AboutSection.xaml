@@ -109,14 +109,17 @@
                                        TextWrapping="Wrap" Margin="0,6,0,0" MaxHeight="220"
                                        Visibility="{Binding AvailableUpdateNotes, Converter={StaticResource StrToVis}}"/>
                             <WrapPanel Margin="0,10,0,0">
-                                <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE896;" Content="Скачать" Command="{Binding DownloadUpdateCommand}" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource AccentIconTextButton}" Tag="&#xE896;" Content="{Binding DownloadUpdateText}" Command="{Binding DownloadUpdateCommand}" Margin="0,0,8,0"/>
                                 <Button Style="{StaticResource IconTextButton}" Tag="&#xE8A7;" Content="Страница релиза" Command="{Binding OpenReleasePageCommand}" Margin="0,0,8,0"/>
                                 <Button Style="{StaticResource IconTextButton}" Tag="&#xE711;" Content="Пропустить эту версию" Command="{Binding SkipUpdateCommand}"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
-                    <c:SettingRow Title="Проверять при запуске" Description="Не чаще раза в сутки. Если вышла новая версия, Fluo покажет уведомление. Скачивание и установка — только по вашему действию.">
+                    <c:SettingRow Title="Проверять при запуске" Description="Не чаще раза в сутки. Если вышла новая версия, Fluo покажет уведомление.">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding CheckUpdatesOnStartup}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Автоматически скачивать и обновлять" Description="Новая версия скачивается в фоне и устанавливается при закрытии Fluo. Библиотека, настройки и история сохраняются.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding AutoInstallUpdates}"/>
                     </c:SettingRow>
                 </StackPanel>
             </Border>
@@ -125,10 +128,7 @@
             <Border Style="{StaticResource SetCard}" Padding="20,18">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource BrandBrush}">
-                            <TextBlock Text="f" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="30" Foreground="#0D0F15"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0"/>
-                        </Border>
+                        <Image Source="/Assets/fluo.png" Width="46" Height="46" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"/>
                         <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Version}" Style="{StaticResource H2}"/>
                             <TextBlock Text="Библиотека визуальных новелл с интеграцией VNDB, учётом времени и встроенным масштабированием" Style="{StaticResource Hint}"/>
