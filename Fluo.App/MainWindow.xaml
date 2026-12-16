@@ -110,7 +110,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===================== Верхняя панель ===================== -->
-        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <Border Background="{DynamicResource SidebarBrush}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="248"/>
@@ -119,6 +119,8 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+                <Border Grid.Column="1" Grid.ColumnSpan="4" Height="1" VerticalAlignment="Bottom"
+                        Background="{DynamicResource LineBrush}" Margin="-1,0,0,0" IsHitTestVisible="False"/>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
                     <!-- Логотип — та же картинка, что и иконка приложения (Assets/fluo.png) -->
@@ -301,21 +303,29 @@
         </Grid>
 
         <!-- ===================== Строка состояния ===================== -->
-        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,0" Height="28">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" x:Name="StatusRight" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding VndbSyncStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,18,0"
-                           Cursor="Hand" MouseLeftButtonUp="OnVndbStatusClick" ToolTip="Синхронизация с аккаунтом VNDB — щёлкните для подробностей"
-                           Foreground="{DynamicResource AccentBrush}" Visibility="{Binding VndbSyncStatus, Converter={StaticResource StrToVis}}"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <ProgressBar Width="80" IsIndeterminate="True" Margin="0,0,10,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock Text="{Binding ScanStatus}" Style="{StaticResource Caption}" Margin="0,0,16,0"/>
-                    <ProgressBar Width="80" IsIndeterminate="True" Margin="0,0,10,0" Visibility="{Binding MetaQueue.IsBusy, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock Text="{Binding MetaQueue.StatusText}" Style="{StaticResource Caption}"/>
-                    <TextBlock Text="  ·  Офлайн: данные VNDB будут обновлены при появлении сети" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}"
-                               Visibility="{Binding MetaQueue.IsOffline, Converter={StaticResource BoolToVis}}"/>
-                </StackPanel>
-            </DockPanel>
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" Height="28">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="248"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="1" Height="1" VerticalAlignment="Top"
+                        Background="{DynamicResource LineBrush}" Margin="-1,0,0,0" IsHitTestVisible="False"/>
+                <DockPanel Grid.ColumnSpan="2" Margin="16,0">
+                    <TextBlock DockPanel.Dock="Right" x:Name="StatusRight" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding VndbSyncStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,18,0"
+                               Cursor="Hand" MouseLeftButtonUp="OnVndbStatusClick" ToolTip="Синхронизация с аккаунтом VNDB — щёлкните для подробностей"
+                               Foreground="{DynamicResource AccentBrush}" Visibility="{Binding VndbSyncStatus, Converter={StaticResource StrToVis}}"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ProgressBar Width="80" IsIndeterminate="True" Margin="0,0,10,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding ScanStatus}" Style="{StaticResource Caption}" Margin="0,0,16,0"/>
+                        <ProgressBar Width="80" IsIndeterminate="True" Margin="0,0,10,0" Visibility="{Binding MetaQueue.IsBusy, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding MetaQueue.StatusText}" Style="{StaticResource Caption}"/>
+                        <TextBlock Text="  ·  Офлайн: данные VNDB будут обновлены при появлении сети" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}"
+                                   Visibility="{Binding MetaQueue.IsOffline, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>
