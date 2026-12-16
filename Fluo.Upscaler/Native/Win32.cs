@@ -156,6 +156,7 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern uint MsgWaitForMultipleObjects(uint count, IntPtr[] handles, bool waitAll, uint ms, uint wakeMask);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hwnd, char[] buf, int maxCount);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out RECT rc);
@@ -271,12 +272,33 @@ internal static class Win32
         return list;
     }
 
+    public static string GetClassName(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return "";
+        var buf = new char[128];
+        int n = GetClassNameW(hwnd, buf, buf.Length);
+        return n > 0 ? new string(buf, 0, n) : "";
+    }
+
+    public static bool IsDesktopWindow(IntPtr hwnd)
+    {
+        var cls = GetClassName(hwnd);
+        return cls is "Progman" or "WorkerW";
+    }
+
     public static bool IsWindowOnMonitor(IntPtr hwnd, RECT monitor)
     {
         if (hwnd == IntPtr.Zero) return false;
+        // Desktop window (Progman / WorkerW) spans the entire virtual screen across all monitors.
+        // If the user clicked the desktop while the cursor is on another monitor, treat it as that other monitor.
+        if (IsDesktopWindow(hwnd))
+        {
+            if (GetCursorPos(out var pt) && !monitor.Contains(pt.X, pt.Y)) return false;
+            return true;
+        }
         if (TryGetMonitor(hwnd, out var mon, out _) && mon.Equals(monitor)) return true;
         var bounds = GetExtendedFrameBounds(hwnd);
         var inter = RECT.Intersect(bounds, monitor);
-        return inter.Width > 16 && inter.Height > 16;
+        return inter.Width > 80 && inter.Height > 80;
     }
 }

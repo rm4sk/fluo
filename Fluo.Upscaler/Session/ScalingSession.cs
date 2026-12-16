@@ -35,6 +35,9 @@ internal sealed class ScalingSession : IDisposable
     private string _pauseReason = "";
     private bool _needRender, _needCompose;
     private bool _hasFrame;
+    private IntPtr _lastFg;
+    private bool _fgDesktopOtherMonitor;
+    private long _lastTopmostTick;
     private CursorManager.Snapshot _lastCursor;
     private List<RECT> _exclusions = new();
 
@@ -164,7 +167,13 @@ internal sealed class ScalingSession : IDisposable
         var fg = Win32.GetForegroundWindow();
         uint fgPid = fg != IntPtr.Zero ? Win32.GetWindowPid(fg) : 0;
         bool gameFg = fg == hwnd || (fgPid != 0 && fgPid == _gamePid);
-        bool otherMonitorFg = fg != IntPtr.Zero && !Win32.IsWindowOnMonitor(fg, _monitor);
+        if (fg != _lastFg)
+        {
+            _lastFg = fg;
+            _fgDesktopOtherMonitor = fg != IntPtr.Zero && Win32.IsDesktopWindow(fg) && Win32.GetCursorPos(out var curPt) && !_monitor.Contains(curPt.X, curPt.Y);
+            _lastTopmostTick = 0; // trigger immediate topmost check if on another monitor
+        }
+        bool otherMonitorFg = fg != IntPtr.Zero && (_fgDesktopOtherMonitor || !Win32.IsWindowOnMonitor(fg, _monitor));
         bool friendlyFg = _opt.IgnoreFocus || fg == IntPtr.Zero || fgPid == OurPid || _opt.FriendlyPids.Contains(fgPid) || otherMonitorFg;
 
         if (_paused)
@@ -174,6 +183,18 @@ internal sealed class ScalingSession : IDisposable
         }
         else if (minimized) { Pause("sourceMinimized"); return null; }
         else if (!gameFg && !friendlyFg) { Pause("focusLost"); return null; }
+
+        // When focus is on another monitor (e.g. desktop / Discord), Windows can raise the primary taskbar above
+        // our fullscreen topmost output window — keep output window topmost while the game isn't foreground.
+        if (otherMonitorFg && !gameFg && _window is { Visible: true })
+        {
+            long now = Environment.TickCount64;
+            if (now - _lastTopmostTick >= 350)
+            {
+                _lastTopmostTick = now;
+                _window.EnsureTopmost();
+            }
+        }
 
         // ---- geometry ----
         if (Win32.TryGetClientScreenRect(hwnd, out var client) && !client.IsEmpty)

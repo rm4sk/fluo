@@ -486,6 +486,44 @@ public sealed class VndbClient : IDisposable
             if (json["more"]?.GetValue<bool>() != true || page >= 5) break;
             page++;
         }
+
+        // Озвучка персонажей (сэйю) для этой VN — необязательная часть, ошибка не мешает показу персонажей
+        if (list.Count > 0)
+        {
+            try
+            {
+                var vaBody = new
+                {
+                    filters = new object[] { "id", "=", vnId },
+                    fields = "va.note,va.staff.id,va.staff.name,va.staff.original,va.character.id",
+                    results = 1,
+                };
+                var vaJson = await PostAsync("vn", vaBody, ct);
+                var vnNode = vaJson["results"]?.AsArray().FirstOrDefault();
+                var byChar = list.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+                foreach (var va in vnNode?["va"]?.AsArray() ?? new JsonArray())
+                {
+                    var cid = J.S(va?["character"]?["id"]);
+                    var sid = J.S(va?["staff"]?["id"]);
+                    var sname = J.S(va?["staff"]?["name"]);
+                    if (cid == null || sid == null || string.IsNullOrEmpty(sname) || !byChar.TryGetValue(cid, out var ch)) continue;
+                    var note = J.S(va?["note"]);
+                    if (ch.VoiceActors.Any(x => x.StaffId == sid && x.Note == note)) continue;
+                    ch.VoiceActors.Add(new VnVoiceActor
+                    {
+                        StaffId = sid,
+                        Name = sname,
+                        Original = J.S(va?["staff"]?["original"]),
+                        Note = note,
+                    });
+                }
+            }
+            catch (VndbException ex) when (!ex.IsNetworkError)
+            {
+                Log.Warn($"VNDB VA {vnId}: {ex.Message}");
+            }
+        }
+
         list.Sort((a, b) =>
         {
             int c = RoleOrder(a.Role).CompareTo(RoleOrder(b.Role));

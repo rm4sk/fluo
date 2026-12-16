@@ -29,6 +29,8 @@ public sealed class VnMetadata
     public List<string> Genres { get; set; } = new();
     /// <summary>Кэш персонажей VN из VNDB (null — ещё не загружались).</summary>
     public List<VnCharacter>? Characters { get; set; }
+    /// <summary>Версия формата кэша персонажей (2 — включает сэйю va).</summary>
+    public int CharactersVersion { get; set; }
     public DateTime FetchedUtc { get; set; }
 
     [JsonIgnore]
@@ -105,6 +107,15 @@ public sealed class VnCharacter
     public int? Hips { get; set; }
     public string? Cup { get; set; }
     public List<VnCharacterTrait> Traits { get; set; } = new();
+    public List<VnVoiceActor> VoiceActors { get; set; } = new();
+}
+
+public sealed class VnVoiceActor
+{
+    public string StaffId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Original { get; set; }
+    public string? Note { get; set; }
 }
 
 public sealed class VnCharacterTrait

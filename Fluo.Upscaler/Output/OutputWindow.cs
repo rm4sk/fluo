@@ -127,6 +127,12 @@ internal sealed class OutputWindow : IDisposable
         Visible = true;
     }
 
+    public void EnsureTopmost()
+    {
+        if (!Visible || Hwnd == IntPtr.Zero) return;
+        Win32.SetWindowPos(Hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
+    }
+
     public void Hide()
     {
         if (!Visible) return;

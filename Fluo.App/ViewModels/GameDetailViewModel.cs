@@ -31,7 +31,10 @@ public sealed class TagView
 
 public sealed record TagGroup(string Name, List<TagView> Tags);
 
-public sealed record CharacterTraitView(string Name, string Tooltip, bool IsSpoiler);
+public sealed record CharacterInfoRow(string Label, string Value, string? Url = null, bool IsAlt = false)
+{
+    public bool IsLink => Url != null;
+}
 
 public sealed partial class CharacterItem : ObservableObject
 {
@@ -49,14 +52,7 @@ public sealed partial class CharacterItem : ObservableObject
         Ch = ch;
         _showSpoilers = showSpoilers;
         Description = VndbMarkup.ToPlainText(ch.Description, hideSpoilers: !showSpoilers);
-        Traits = ch.Traits
-            .Where(t => showSpoilers || t.Spoiler == 0)
-            .Take(12)
-            .Select(t => new CharacterTraitView(
-                t.Name,
-                (string.IsNullOrEmpty(t.Group) ? t.Name : $"{t.Group}: {t.Name}") + (t.Spoiler > 0 ? $" (спойлер ур. {t.Spoiler})" : ""),
-                t.Spoiler > 0))
-            .ToList();
+        InfoRows = BuildInfoRows(ch, showSpoilers);
         if (TranslateAvailable && Description is { Length: > 0 } d && AppServices.Translator.GetCached(d) is { } cached)
             _translatedDescription = cached;
     }
@@ -78,6 +74,15 @@ public sealed partial class CharacterItem : ObservableObject
     public string SpoilerBadge => Ch.Spoiler >= 2 ? "Сильный спойлер" : "Спойлер";
     public bool IsNsfwPortrait => AppServices.Settings.Current.BlurNsfwCovers && Ch.ImageSexual >= 1.0;
     public bool HasImage => !string.IsNullOrWhiteSpace(Ch.ImageUrl);
+
+    private string? EffectiveSex => _showSpoilers ? (Ch.SexSpoiler ?? Ch.Sex) : Ch.Sex;
+    public string? SexGlyph => EffectiveSex switch { "f" => "♀", "m" => "♂", "b" => "⚥", _ => null };
+    public string? SexTooltip => EffectiveSex switch { "f" => "Женский", "m" => "Мужской", "b" => "Оба", "a" => "Бесполый", _ => null };
+    public bool IsFemale => EffectiveSex == "f";
+    public bool IsMale => EffectiveSex == "m";
+    public string? BloodTypeText => string.IsNullOrWhiteSpace(Ch.BloodType) ? null : Ch.BloodType.ToUpperInvariant();
+    public string? BloodTypeTooltip => BloodTypeText != null ? $"Группа крови: {BloodTypeText}" : null;
+
     public string Initials
     {
         get
@@ -89,13 +94,14 @@ public sealed partial class CharacterItem : ObservableObject
         }
     }
 
+    public List<CharacterInfoRow> InfoRows { get; }
+    public bool HasInfoRows => InfoRows.Count > 0;
+
     public string? Description { get; }
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
     public string? DescriptionShown => ShowTranslated && TranslatedDescription != null ? TranslatedDescription : Description;
     public bool TranslateAvailable => AppServices.Settings.Current.TranslateEnabled && HasDescription;
     public string TranslateButtonText => IsTranslating ? "Перевод…" : ShowTranslated ? "Оригинал" : "Перевести";
-    public List<CharacterTraitView> Traits { get; }
-    public bool HasTraits => Traits.Count > 0;
 
     partial void OnShowTranslatedChanged(bool value) { OnPropertyChanged(nameof(DescriptionShown)); OnPropertyChanged(nameof(TranslateButtonText)); }
     partial void OnTranslatedDescriptionChanged(string? value) { OnPropertyChanged(nameof(DescriptionShown)); }
@@ -122,30 +128,101 @@ public sealed partial class CharacterItem : ObservableObject
         finally { IsTranslating = false; }
     }
 
-    public string MetaLine
+    private static readonly (string Group, string Label)[] TraitGroupOrder =
     {
-        get
-        {
-            var parts = new List<string>();
-            var sex = _showSpoilers ? (Ch.SexSpoiler ?? Ch.Sex) : Ch.Sex;
-            var sexText = sex switch { "f" => "Женский", "m" => "Мужской", "b" => "Оба", "a" => "Бесполый", _ => null };
-            if (sexText != null) parts.Add(sexText);
-            if (Ch.Age is int age) parts.Add($"Возраст: {age}");
-            if (Ch.Birthday is { Length: >= 2 } b && b[0] >= 1 && b[0] <= 12 && b[1] >= 1 && b[1] <= 31)
-                parts.Add($"ДР: {b[1]} {MonthGenitive(b[0])}");
-            if (Ch.Height is int h) parts.Add($"Рост: {h} см");
-            if (Ch.Weight is int w) parts.Add($"Вес: {w} кг");
-            if (Ch.Bust != null || Ch.Waist != null || Ch.Hips != null)
-            {
-                var bwh = $"B{Ch.Bust?.ToString() ?? "?"}-W{Ch.Waist?.ToString() ?? "?"}-H{Ch.Hips?.ToString() ?? "?"}";
-                if (!string.IsNullOrWhiteSpace(Ch.Cup)) bwh += $" ({Ch.Cup})";
-                parts.Add(bwh);
-            }
-            if (!string.IsNullOrWhiteSpace(Ch.BloodType)) parts.Add($"Группа крови: {Ch.BloodType.ToUpperInvariant()}");
-            return string.Join("  ·  ", parts);
-        }
+        ("Hair", "Волосы"),
+        ("Eyes", "Глаза"),
+        ("Body", "Телосложение"),
+        ("Clothes", "Одежда"),
+        ("Items", "Предметы"),
+        ("Personality", "Характер"),
+        ("Role", "Роль"),
+        ("Engages in", "Занятия"),
+        ("Subject of", "Связано с"),
+        ("Engages in (Sexual)", "Откровенное (занятия)"),
+        ("Subject of (Sexual)", "Откровенное (связано с)"),
+    };
+
+    private static bool IsSexualGroup(string? group) =>
+        !string.IsNullOrEmpty(group) && group.Contains("Sexual", StringComparison.OrdinalIgnoreCase);
+
+    private static int GroupSortIndex(string group)
+    {
+        for (int i = 0; i < TraitGroupOrder.Length; i++)
+            if (string.Equals(TraitGroupOrder[i].Group, group, StringComparison.OrdinalIgnoreCase)) return i;
+        return TraitGroupOrder.Length;
     }
-    public bool HasMetaLine => MetaLine.Length > 0;
+
+    private static string GroupLabel(string group)
+    {
+        foreach (var (g, l) in TraitGroupOrder)
+            if (string.Equals(g, group, StringComparison.OrdinalIgnoreCase)) return l;
+        return group;
+    }
+
+    private static List<CharacterInfoRow> BuildInfoRows(VnCharacter ch, bool showSpoilers)
+    {
+        var raw = new List<(string Label, string Value, string? Url)>();
+        bool showEro = AppServices.Settings.Current.ShowEroTags;
+
+        if (ch.Aliases.Count > 0)
+            raw.Add(("Псевдонимы", string.Join("\n", ch.Aliases), null));
+
+        if (ch.Age is int age)
+            raw.Add(("Возраст", age.ToString(), null));
+
+        var meas = new List<string>();
+        if (ch.Height is int h) meas.Add($"Рост: {h} см");
+        if (ch.Weight is int w) meas.Add($"Вес: {w} кг");
+        if (ch.Bust != null || ch.Waist != null || ch.Hips != null)
+        {
+            var bwh = $"Грудь-Талия-Бёдра: {ch.Bust?.ToString() ?? "?"}-{ch.Waist?.ToString() ?? "?"}-{ch.Hips?.ToString() ?? "?"} см";
+            if (!string.IsNullOrWhiteSpace(ch.Cup)) bwh += $" ({ch.Cup})";
+            meas.Add(bwh);
+        }
+        if (meas.Count > 0)
+            raw.Add(("Параметры", string.Join(", ", meas), null));
+
+        if (ch.Birthday is { Length: >= 2 } b && b[0] >= 1 && b[0] <= 12 && b[1] >= 1 && b[1] <= 31)
+            raw.Add(("День рождения", $"{b[1]} {MonthGenitive(b[0])}", null));
+
+        var grouped = ch.Traits
+            .Where(t => (showSpoilers || t.Spoiler == 0) && (showEro || !IsSexualGroup(t.Group)))
+            .GroupBy(t => string.IsNullOrWhiteSpace(t.Group) ? "Прочее" : t.Group!, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => GroupSortIndex(g.Key))
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var g in grouped)
+        {
+            var vals = g
+                .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(t => t.Spoiler > 0 ? t.Name + " ⚠" : t.Name)
+                .Distinct()
+                .ToList();
+            if (vals.Count > 0)
+                raw.Add((GroupLabel(g.Key), string.Join(", ", vals), null));
+        }
+
+        if (ch.VoiceActors.Count > 0)
+        {
+            if (ch.VoiceActors.Count == 1)
+            {
+                var va = ch.VoiceActors[0];
+                var label = string.IsNullOrWhiteSpace(va.Note) ? va.Name : $"{va.Name} ({va.Note})";
+                raw.Add(("Озвучка", label, $"https://vndb.org/{va.StaffId}"));
+            }
+            else
+            {
+                var names = ch.VoiceActors.Select(va => string.IsNullOrWhiteSpace(va.Note) ? va.Name : $"{va.Name} ({va.Note})");
+                raw.Add(("Озвучка", string.Join(", ", names), $"https://vndb.org/{ch.VoiceActors[0].StaffId}"));
+            }
+        }
+
+        var rows = new List<CharacterInfoRow>(raw.Count);
+        for (int i = 0; i < raw.Count; i++)
+            rows.Add(new CharacterInfoRow(raw[i].Label, raw[i].Value, raw[i].Url, IsAlt: i % 2 == 1));
+        return rows;
+    }
 
     private static string MonthGenitive(int m) => m switch
     {
@@ -163,7 +240,7 @@ public sealed partial class CharacterItem : ObservableObject
                 var cacheDir = System.IO.Path.Combine(AppPaths.CacheDir, "Characters");
                 _ = Task.Run(async () =>
                 {
-                    var bmp = await ImageLoader.LoadCachedRemoteAsync(Ch.ImageUrl, cacheDir, Ch.Id, 260);
+                    var bmp = await ImageLoader.LoadCachedRemoteAsync(Ch.ImageUrl, cacheDir, Ch.Id, 480);
                     Application.Current?.Dispatcher.BeginInvoke(() => { _portrait = bmp; OnPropertyChanged(nameof(Portrait)); });
                 });
             }
@@ -736,7 +813,8 @@ public sealed partial class GameDetailViewModel : ObservableObject
 
     partial void OnTabChanged(string value)
     {
-        if (value == "characters" && HasVndb && Game.Meta?.Characters == null && !IsLoadingCharacters)
+        if (value == "characters" && HasVndb && !IsLoadingCharacters &&
+            (Game.Meta?.Characters == null || Game.Meta.CharactersVersion < MetadataService.CurrentCharactersVersion))
             _ = LoadCharactersAsync(forceRefresh: false);
     }
 

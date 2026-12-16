@@ -138,15 +138,19 @@ public sealed class MetadataService
     /// <summary>Все релизы VN в VNDB (включая машинные переводы и неофициальные).</summary>
     public Task<List<ReleaseInfo>> GetReleasesAsync(string vndbId, CancellationToken ct) => _client.GetReleasesAsync(vndbId, ct);
 
+    public const int CurrentCharactersVersion = 2;
+
     /// <summary>Персонажи VN из кэша или VNDB (с сохранением в кэш метаданных).</summary>
     public async Task<List<VnCharacter>> GetCharactersAsync(Game g, bool forceRefresh, CancellationToken ct)
     {
         if (g.VndbId == null) return new();
-        if (!forceRefresh && g.Meta?.Characters != null) return g.Meta.Characters;
+        if (!forceRefresh && g.Meta?.Characters != null && g.Meta.CharactersVersion >= CurrentCharactersVersion)
+            return g.Meta.Characters;
         var list = await _client.GetCharactersAsync(g.VndbId, ct);
         if (g.Meta != null)
         {
             g.Meta.Characters = list;
+            g.Meta.CharactersVersion = CurrentCharactersVersion;
             _db.SaveMeta(g.Meta);
         }
         return list;
@@ -175,13 +179,19 @@ public sealed class MetadataService
         if (meta == null) throw new VndbException($"VN {g.VndbId} не найдена в VNDB (возможно, удалена или объединена).", false);
         var oldImage = g.Meta?.ImageUrl;
         var oldChars = g.Meta?.Characters;
+        var oldCharsVer = g.Meta?.CharactersVersion ?? 0;
         if (oldChars != null)
         {
-            try { meta.Characters = await _client.GetCharactersAsync(g.VndbId, ct); }
+            try
+            {
+                meta.Characters = await _client.GetCharactersAsync(g.VndbId, ct);
+                meta.CharactersVersion = CurrentCharactersVersion;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Log.Warn($"Персонажи {g.VndbId}: {ex.Message}");
                 meta.Characters = oldChars;
+                meta.CharactersVersion = oldCharsVer;
             }
         }
         _db.SaveMeta(meta);
