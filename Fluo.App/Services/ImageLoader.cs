@@ -14,6 +14,7 @@ public static class ImageLoader
 {
     private static readonly ConcurrentDictionary<string, WeakReference<BitmapSource>> Cache = new();
     private static readonly SemaphoreSlim Throttle = new(4);
+    private static readonly SemaphoreSlim RemoteThrottle = new(4);
 
     private static string Key(string path, int w) => $"{path}|{w}";
 
@@ -60,6 +61,45 @@ public static class ImageLoader
         await Throttle.WaitAsync();
         try { return await Task.Run(() => LoadSync(path, decodeWidth)); }
         finally { Throttle.Release(); }
+    }
+
+    /// <summary>Загрузка удалённого изображения с дисковым кэшем (для портретов персонажей VNDB).</summary>
+    public static async Task<BitmapSource?> LoadCachedRemoteAsync(string? url, string cacheDir, string fileBase, int decodeWidth, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        string? FindCached()
+        {
+            if (!Directory.Exists(cacheDir)) return null;
+            foreach (var f in Directory.EnumerateFiles(cacheDir, fileBase + ".*"))
+                if (!f.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) return f;
+            return null;
+        }
+        var existing = FindCached();
+        if (existing != null) return await LoadAsync(existing, decodeWidth);
+
+        await RemoteThrottle.WaitAsync(ct);
+        try
+        {
+            existing = FindCached();
+            if (existing != null) return await LoadAsync(existing, decodeWidth);
+            var data = await AppServices.Metadata.Client.Http.GetByteArrayAsync(url, ct);
+            if (!Fluo.Core.Media.ImageStore.LooksLikeImage(data)) return null;
+            Directory.CreateDirectory(cacheDir);
+            var ext = data[0] == 0x89 ? ".png" : data[0] == 'R' ? ".webp" : data[0] == 'G' ? ".gif" : data[0] == 'B' ? ".bmp" : ".jpg";
+            var dest = Path.Combine(cacheDir, fileBase + ext);
+            var tmp = dest + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            await File.WriteAllBytesAsync(tmp, data, ct);
+            try { File.Move(tmp, dest, true); }
+            catch { try { File.Delete(tmp); } catch { } }
+            return await LoadAsync(dest, decodeWidth);
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception ex)
+        {
+            Log.Warn($"Загрузка портрета {fileBase}: {ex.Message}");
+            return null;
+        }
+        finally { RemoteThrottle.Release(); }
     }
 
     /// <summary>Размеры изображения без полного декодирования.</summary>

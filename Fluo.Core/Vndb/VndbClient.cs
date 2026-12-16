@@ -381,6 +381,122 @@ public sealed class VndbClient : IDisposable
         return list;
     }
 
+    private const string CharacterFields =
+        "id,name,original,aliases,description,image.url,image.sexual,image.violence," +
+        "blood_type,height,weight,bust,waist,hips,cup,age,birthday,sex," +
+        "vns.id,vns.role,vns.spoiler,traits.id,traits.name,traits.spoiler,traits.group_name";
+
+    private static int RoleOrder(string? role) => role switch
+    {
+        "main" => 0,
+        "primary" => 1,
+        "side" => 2,
+        "appears" => 3,
+        _ => 4,
+    };
+
+    private static int NumericId(string id) =>
+        id.Length > 1 && int.TryParse(id[1..], out var n) ? n : int.MaxValue;
+
+    /// <summary>Персонажи VN из VNDB API v2 (/kana/character). До 5 страниц по 100.</summary>
+    public async Task<List<VnCharacter>> GetCharactersAsync(string vnId, CancellationToken ct)
+    {
+        var list = new List<VnCharacter>();
+        int page = 1;
+        while (true)
+        {
+            var body = new
+            {
+                filters = new object[] { "vn", "=", new object[] { "id", "=", vnId } },
+                fields = CharacterFields,
+                results = 100,
+                page,
+            };
+            var json = await PostAsync("character", body, ct);
+            foreach (var r in json["results"]?.AsArray() ?? new JsonArray())
+            {
+                if (r == null) continue;
+                string role = "appears";
+                int spoiler = 0;
+                bool matchedVn = false;
+                foreach (var v in r["vns"]?.AsArray() ?? new JsonArray())
+                {
+                    if (J.S(v?["id"]) != vnId) continue;
+                    var vr = J.S(v?["role"]) ?? "appears";
+                    var vs = J.I(v?["spoiler"]) ?? 0;
+                    if (!matchedVn || RoleOrder(vr) < RoleOrder(role) || (RoleOrder(vr) == RoleOrder(role) && vs < spoiler))
+                    {
+                        role = vr;
+                        spoiler = vs;
+                        matchedVn = true;
+                    }
+                }
+
+                string? sex = null, sexSpoiler = null;
+                if (r["sex"] is JsonArray sexArr)
+                {
+                    if (sexArr.Count > 0) sex = J.S(sexArr[0]);
+                    if (sexArr.Count > 1) sexSpoiler = J.S(sexArr[1]);
+                }
+
+                int[]? birthday = null;
+                if (r["birthday"] is JsonArray bArr && bArr.Count >= 2 && J.I(bArr[0]) is int bm && J.I(bArr[1]) is int bd)
+                    birthday = new[] { bm, bd };
+
+                var ch = new VnCharacter
+                {
+                    Id = J.S(r["id"]) ?? "",
+                    Name = J.S(r["name"]) ?? "",
+                    Original = J.S(r["original"]),
+                    Description = J.S(r["description"]),
+                    Role = role,
+                    Spoiler = spoiler,
+                    ImageUrl = J.S(r["image"]?["url"]),
+                    ImageSexual = J.D(r["image"]?["sexual"]) ?? 0,
+                    ImageViolence = J.D(r["image"]?["violence"]) ?? 0,
+                    Sex = sex,
+                    SexSpoiler = sexSpoiler,
+                    Age = J.I(r["age"]),
+                    Birthday = birthday,
+                    BloodType = J.S(r["blood_type"]),
+                    Height = J.I(r["height"]),
+                    Weight = J.I(r["weight"]),
+                    Bust = J.I(r["bust"]),
+                    Waist = J.I(r["waist"]),
+                    Hips = J.I(r["hips"]),
+                    Cup = J.S(r["cup"]),
+                };
+                foreach (var a in r["aliases"]?.AsArray() ?? new JsonArray())
+                    if (J.S(a) is { Length: > 0 } al) ch.Aliases.Add(al);
+                foreach (var t in r["traits"]?.AsArray() ?? new JsonArray())
+                {
+                    if (t == null) continue;
+                    var tname = J.S(t["name"]);
+                    if (string.IsNullOrEmpty(tname)) continue;
+                    ch.Traits.Add(new VnCharacterTrait
+                    {
+                        Id = J.S(t["id"]) ?? "",
+                        Name = tname,
+                        Group = J.S(t["group_name"]),
+                        Spoiler = J.I(t["spoiler"]) ?? 0,
+                    });
+                }
+                list.Add(ch);
+            }
+            if (json["more"]?.GetValue<bool>() != true || page >= 5) break;
+            page++;
+        }
+        list.Sort((a, b) =>
+        {
+            int c = RoleOrder(a.Role).CompareTo(RoleOrder(b.Role));
+            if (c != 0) return c;
+            c = a.Spoiler.CompareTo(b.Spoiler);
+            if (c != 0) return c;
+            return NumericId(a.Id).CompareTo(NumericId(b.Id));
+        });
+        return list;
+    }
+
     public void Dispose() => _http.Dispose();
 }
 

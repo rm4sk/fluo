@@ -23,6 +23,10 @@ internal sealed class CursorManager : IDisposable
     private RECT _src;          // game client rect, screen coords
     private RECT _dst;          // scaled image rect, screen coords
     private RECT _visible;      // visible part of _dst (inside box/monitor), screen coords
+    private RECT _monitor;      // output monitor rect, screen coords
+    private List<RECT> _otherMonitors = new();
+    private int _pushLeft, _pushRight, _pushTop, _pushBottom;
+    private const int EscapeThreshold = 2;
     private double _sx = 1, _sy = 1;
     private bool _magInit;
 
@@ -57,12 +61,14 @@ internal sealed class CursorManager : IDisposable
 
     public void SetExclusionRects(List<RECT> rects) => _exclusions = rects;
 
-    public void UpdateGeometry(RECT srcClientScreen, RECT dstScreen, RECT visibleScreen)
+    public void UpdateGeometry(RECT srcClientScreen, RECT dstScreen, RECT visibleScreen, RECT monitorScreen)
     {
         bool srcChanged = !_src.Equals(srcClientScreen);
-        _src = srcClientScreen; _dst = dstScreen; _visible = visibleScreen;
+        bool monChanged = !_monitor.Equals(monitorScreen);
+        _src = srcClientScreen; _dst = dstScreen; _visible = visibleScreen; _monitor = monitorScreen;
         _sx = _src.Width > 0 ? (double)_dst.Width / _src.Width : 1;
         _sy = _src.Height > 0 ? (double)_dst.Height / _src.Height : 1;
+        if (monChanged || _otherMonitors.Count == 0) RefreshOtherMonitors();
         if (_state == State.Captured)
         {
             if (srcChanged) Clip();
@@ -70,12 +76,21 @@ internal sealed class CursorManager : IDisposable
         }
     }
 
+    private void RefreshOtherMonitors()
+    {
+        _otherMonitors = Win32.GetAllMonitors().Where(m => !m.Equals(_monitor)).ToList();
+    }
+
+    private void ResetEdgePush() => _pushLeft = _pushRight = _pushTop = _pushBottom = 0;
+
     // Start / resume capturing (called when scaling becomes visible).
     public void Engage()
     {
         if (!_captureEnabled || _src.IsEmpty) return;
+        RefreshOtherMonitors();
+        ResetEdgePush();
         Win32.GetCursorPos(out var p);
-        if (InExclusion(p.X, p.Y)) { _state = State.Excluded; return; }
+        if (InExclusion(p.X, p.Y) || !_monitor.Contains(p.X, p.Y)) { _state = State.Excluded; return; }
         Capture(null);
     }
 
@@ -84,16 +99,112 @@ internal sealed class CursorManager : IDisposable
     {
         if (_state == State.Captured) { /* cursor stays at its real (source) position */ }
         _state = State.Released;
+        ResetEdgePush();
         RestoreGlobal();
     }
 
     private void Capture(POINT? moveTo)
     {
+        ResetEdgePush();
         Clip();
         if (moveTo is { } m) Win32.SetCursorPos(m.X, m.Y);
         HideSystemCursor();
         if (_adjustSpeed) ApplySpeed();
         _state = State.Captured;
+    }
+
+    // Called from WM_INPUT raw mouse events so pushing past a clipped edge smoothly moves onto an adjacent monitor.
+    public void OnRawMouseDelta(int dx, int dy)
+    {
+        if (!_captureEnabled || _state != State.Captured || _otherMonitors.Count == 0) return;
+        if (Win32.IsAnyMouseButtonDown()) { ResetEdgePush(); return; }
+        if (!Win32.GetCursorPos(out var p)) return;
+
+        if (p.X <= _src.Left && dx < 0) _pushLeft += -dx; else _pushLeft = 0;
+        if (p.X >= _src.Right - 1 && dx > 0) _pushRight += dx; else _pushRight = 0;
+        if (p.Y <= _src.Top && dy < 0) _pushTop += -dy; else _pushTop = 0;
+        if (p.Y >= _src.Bottom - 1 && dy > 0) _pushBottom += dy; else _pushBottom = 0;
+
+        var m = Map(p);
+        if (_pushLeft >= EscapeThreshold && TryEscape(-1, 0, m)) return;
+        if (_pushRight >= EscapeThreshold && TryEscape(1, 0, m)) return;
+        if (_pushTop >= EscapeThreshold && TryEscape(0, -1, m)) return;
+        if (_pushBottom >= EscapeThreshold && TryEscape(0, 1, m)) return;
+    }
+
+    private bool TryEscape(int dirX, int dirY, POINT mapped)
+    {
+        RECT? target = FindNeighborMonitor(dirX, dirY, mapped);
+        if (target is not { } om) return false;
+
+        int tx, ty;
+        if (dirX < 0)
+        {
+            tx = Math.Max(om.Left, om.Right - 4);
+            ty = Math.Clamp(mapped.Y, om.Top + 2, Math.Max(om.Top + 2, om.Bottom - 3));
+        }
+        else if (dirX > 0)
+        {
+            tx = Math.Min(om.Right - 1, om.Left + 4);
+            ty = Math.Clamp(mapped.Y, om.Top + 2, Math.Max(om.Top + 2, om.Bottom - 3));
+        }
+        else if (dirY < 0)
+        {
+            tx = Math.Clamp(mapped.X, om.Left + 2, Math.Max(om.Left + 2, om.Right - 3));
+            ty = Math.Max(om.Top, om.Bottom - 4);
+        }
+        else
+        {
+            tx = Math.Clamp(mapped.X, om.Left + 2, Math.Max(om.Left + 2, om.Right - 3));
+            ty = Math.Min(om.Bottom - 1, om.Top + 4);
+        }
+
+        ResetEdgePush();
+        RestoreGlobal();
+        Win32.SetCursorPos(tx, ty);
+        _state = State.Excluded;
+        return true;
+    }
+
+    private RECT? FindNeighborMonitor(int dirX, int dirY, POINT mapped)
+    {
+        RECT? exact = null;
+        RECT? fallback = null;
+        int bestDist = int.MaxValue;
+        foreach (var om in _otherMonitors)
+        {
+            bool onSide;
+            bool aligns;
+            int dist;
+            if (dirX < 0)
+            {
+                onSide = om.Right <= _monitor.Left + 2 && om.Bottom > _monitor.Top && om.Top < _monitor.Bottom;
+                aligns = mapped.Y >= om.Top && mapped.Y < om.Bottom;
+                dist = Math.Abs(_monitor.Left - om.Right);
+            }
+            else if (dirX > 0)
+            {
+                onSide = om.Left >= _monitor.Right - 2 && om.Bottom > _monitor.Top && om.Top < _monitor.Bottom;
+                aligns = mapped.Y >= om.Top && mapped.Y < om.Bottom;
+                dist = Math.Abs(om.Left - _monitor.Right);
+            }
+            else if (dirY < 0)
+            {
+                onSide = om.Bottom <= _monitor.Top + 2 && om.Right > _monitor.Left && om.Left < _monitor.Right;
+                aligns = mapped.X >= om.Left && mapped.X < om.Right;
+                dist = Math.Abs(_monitor.Top - om.Bottom);
+            }
+            else
+            {
+                onSide = om.Top >= _monitor.Bottom - 2 && om.Right > _monitor.Left && om.Left < _monitor.Right;
+                aligns = mapped.X >= om.Left && mapped.X < om.Right;
+                dist = Math.Abs(om.Top - _monitor.Bottom);
+            }
+            if (!onSide || dist > 4) continue;
+            if (aligns) { exact = om; break; }
+            if (dist < bestDist) { bestDist = dist; fallback = om; }
+        }
+        return exact ?? fallback;
     }
 
     private void Clip()
@@ -156,7 +267,7 @@ internal sealed class CursorManager : IDisposable
         }
         else // Excluded
         {
-            if (!InExclusion(p.X, p.Y) && _visible.Contains(p.X, p.Y))
+            if (!Win32.IsAnyMouseButtonDown() && !InExclusion(p.X, p.Y) && _visible.Contains(p.X, p.Y))
             {
                 Capture(Unmap(p));
                 return Update();

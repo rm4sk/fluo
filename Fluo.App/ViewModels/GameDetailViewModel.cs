@@ -31,6 +31,149 @@ public sealed class TagView
 
 public sealed record TagGroup(string Name, List<TagView> Tags);
 
+public sealed record CharacterTraitView(string Name, string Tooltip, bool IsSpoiler);
+
+public sealed partial class CharacterItem : ObservableObject
+{
+    public VnCharacter Ch { get; }
+    private readonly bool _showSpoilers;
+    private BitmapSource? _portrait;
+    private bool _loadingPortrait;
+
+    [ObservableProperty] private bool _showTranslated;
+    [ObservableProperty] private string? _translatedDescription;
+    [ObservableProperty] private bool _isTranslating;
+
+    public CharacterItem(VnCharacter ch, bool showSpoilers)
+    {
+        Ch = ch;
+        _showSpoilers = showSpoilers;
+        Description = VndbMarkup.ToPlainText(ch.Description, hideSpoilers: !showSpoilers);
+        Traits = ch.Traits
+            .Where(t => showSpoilers || t.Spoiler == 0)
+            .Take(12)
+            .Select(t => new CharacterTraitView(
+                t.Name,
+                (string.IsNullOrEmpty(t.Group) ? t.Name : $"{t.Group}: {t.Name}") + (t.Spoiler > 0 ? $" (спойлер ур. {t.Spoiler})" : ""),
+                t.Spoiler > 0))
+            .ToList();
+        if (TranslateAvailable && Description is { Length: > 0 } d && AppServices.Translator.GetCached(d) is { } cached)
+            _translatedDescription = cached;
+    }
+
+    public string Id => Ch.Id;
+    public string Name => Ch.Name;
+    public string? Original => !string.IsNullOrWhiteSpace(Ch.Original) && Ch.Original != Ch.Name ? Ch.Original : null;
+    public string Url => $"https://vndb.org/{Ch.Id}";
+    public string RoleName => Ch.Role switch
+    {
+        "main" => "Главный герой",
+        "primary" => "Главный персонаж",
+        "side" => "Второстепенный",
+        "appears" => "Эпизодический",
+        _ => Ch.Role,
+    };
+    public bool IsMainRole => Ch.Role is "main" or "primary";
+    public bool IsSpoiler => Ch.Spoiler > 0;
+    public string SpoilerBadge => Ch.Spoiler >= 2 ? "Сильный спойлер" : "Спойлер";
+    public bool IsNsfwPortrait => AppServices.Settings.Current.BlurNsfwCovers && Ch.ImageSexual >= 1.0;
+    public bool HasImage => !string.IsNullOrWhiteSpace(Ch.ImageUrl);
+    public string Initials
+    {
+        get
+        {
+            var words = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) return "?";
+            if (words.Length == 1) return words[0][..Math.Min(2, words[0].Length)].ToUpperInvariant();
+            return ("" + char.ToUpperInvariant(words[0][0]) + char.ToUpperInvariant(words[1][0]));
+        }
+    }
+
+    public string? Description { get; }
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+    public string? DescriptionShown => ShowTranslated && TranslatedDescription != null ? TranslatedDescription : Description;
+    public bool TranslateAvailable => AppServices.Settings.Current.TranslateEnabled && HasDescription;
+    public string TranslateButtonText => IsTranslating ? "Перевод…" : ShowTranslated ? "Оригинал" : "Перевести";
+    public List<CharacterTraitView> Traits { get; }
+    public bool HasTraits => Traits.Count > 0;
+
+    partial void OnShowTranslatedChanged(bool value) { OnPropertyChanged(nameof(DescriptionShown)); OnPropertyChanged(nameof(TranslateButtonText)); }
+    partial void OnTranslatedDescriptionChanged(string? value) { OnPropertyChanged(nameof(DescriptionShown)); }
+    partial void OnIsTranslatingChanged(bool value) { OnPropertyChanged(nameof(TranslateButtonText)); }
+
+    [RelayCommand]
+    private async Task ToggleTranslate()
+    {
+        if (ShowTranslated) { ShowTranslated = false; return; }
+        if (string.IsNullOrWhiteSpace(Description) || IsTranslating) return;
+        var cached = AppServices.Translator.GetCached(Description);
+        if (cached != null) { TranslatedDescription = cached; ShowTranslated = true; return; }
+        IsTranslating = true;
+        try
+        {
+            var text = Description;
+            TranslatedDescription = await Task.Run(() => AppServices.Translator.TranslateAsync(text, CancellationToken.None));
+            ShowTranslated = true;
+        }
+        catch (Exception ex)
+        {
+            AppServices.Toasts.Show("Не удалось перевести описание", ex.Message, ToastKind.Warning);
+        }
+        finally { IsTranslating = false; }
+    }
+
+    public string MetaLine
+    {
+        get
+        {
+            var parts = new List<string>();
+            var sex = _showSpoilers ? (Ch.SexSpoiler ?? Ch.Sex) : Ch.Sex;
+            var sexText = sex switch { "f" => "Женский", "m" => "Мужской", "b" => "Оба", "a" => "Бесполый", _ => null };
+            if (sexText != null) parts.Add(sexText);
+            if (Ch.Age is int age) parts.Add($"Возраст: {age}");
+            if (Ch.Birthday is { Length: >= 2 } b && b[0] >= 1 && b[0] <= 12 && b[1] >= 1 && b[1] <= 31)
+                parts.Add($"ДР: {b[1]} {MonthGenitive(b[0])}");
+            if (Ch.Height is int h) parts.Add($"Рост: {h} см");
+            if (Ch.Weight is int w) parts.Add($"Вес: {w} кг");
+            if (Ch.Bust != null || Ch.Waist != null || Ch.Hips != null)
+            {
+                var bwh = $"B{Ch.Bust?.ToString() ?? "?"}-W{Ch.Waist?.ToString() ?? "?"}-H{Ch.Hips?.ToString() ?? "?"}";
+                if (!string.IsNullOrWhiteSpace(Ch.Cup)) bwh += $" ({Ch.Cup})";
+                parts.Add(bwh);
+            }
+            if (!string.IsNullOrWhiteSpace(Ch.BloodType)) parts.Add($"Группа крови: {Ch.BloodType.ToUpperInvariant()}");
+            return string.Join("  ·  ", parts);
+        }
+    }
+    public bool HasMetaLine => MetaLine.Length > 0;
+
+    private static string MonthGenitive(int m) => m switch
+    {
+        1 => "января", 2 => "февраля", 3 => "марта", 4 => "апреля", 5 => "мая", 6 => "июня",
+        7 => "июля", 8 => "августа", 9 => "сентября", 10 => "октября", 11 => "ноября", 12 => "декабря", _ => m.ToString(),
+    };
+
+    public BitmapSource? Portrait
+    {
+        get
+        {
+            if (_portrait == null && !_loadingPortrait && HasImage)
+            {
+                _loadingPortrait = true;
+                var cacheDir = System.IO.Path.Combine(AppPaths.CacheDir, "Characters");
+                _ = Task.Run(async () =>
+                {
+                    var bmp = await ImageLoader.LoadCachedRemoteAsync(Ch.ImageUrl, cacheDir, Ch.Id, 260);
+                    Application.Current?.Dispatcher.BeginInvoke(() => { _portrait = bmp; OnPropertyChanged(nameof(Portrait)); });
+                });
+            }
+            return _portrait;
+        }
+    }
+}
+
+public sealed record CharacterGroup(string Name, List<CharacterItem> Items);
+
 public sealed partial class ScreenshotItem : ObservableObject
 {
     public Screenshot Shot { get; }
@@ -125,6 +268,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
         _ = LoadBannerAsync();
         LoadScreenshots();
         LoadSessions();
+        RebuildCharacters();
         _ = LoadDiskSizeAsync();
     }
 
@@ -136,6 +280,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
         AppServices.Sessions.SessionEnded -= OnSessionEnded;
         AppServices.Sync.Changed -= OnSyncChanged;
         _trCts?.Cancel();
+        _charCts?.Cancel();
         // Несохранённые Notes VNDB сохраняем при уходе со страницы, чтобы текст не потерялся
         if (VndbNotesDirty) SaveVndbNotes();
     }
@@ -245,6 +390,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
             // Notes изменены не на этой странице (например, принято значение с VNDB) — обновляем поле, если пользователь его не редактирует
             if ((VndbNotesText ?? "").Replace("\r\n", "\n") == (_notesBaseline ?? "")) VndbNotesText = Game.VndbNotes;
             _notesBaseline = Game.VndbNotes;
+            RebuildCharacters();
             RefreshAll();
         });
     }
@@ -585,7 +731,84 @@ public sealed partial class GameDetailViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(TagGroups));
         OnPropertyChanged(nameof(HasNoTags));
+        RebuildCharacters();
     }
+
+    partial void OnTabChanged(string value)
+    {
+        if (value == "characters" && HasVndb && Game.Meta?.Characters == null && !IsLoadingCharacters)
+            _ = LoadCharactersAsync(forceRefresh: false);
+    }
+
+    // ---------------- Персонажи VNDB ----------------
+    [ObservableProperty] private bool _isLoadingCharacters;
+    [ObservableProperty] private string? _charactersError;
+    private CancellationTokenSource? _charCts;
+    private List<VnCharacter>? _loadedCharacters;
+
+    private List<VnCharacter>? CurrentCharacters => Game.Meta?.Characters ?? _loadedCharacters;
+
+    public ObservableCollection<CharacterGroup> CharacterGroups { get; } = new();
+    public string CharactersCountBadge => CurrentCharacters is { } list
+        ? " " + list.Count(c => ShowSpoilers || c.Spoiler == 0)
+        : "";
+    public int HiddenSpoilerCharactersCount => CurrentCharacters?.Count(c => c.Spoiler > 0) ?? 0;
+    public bool HasNoCharacters => HasVndb && !IsLoadingCharacters && CharactersError == null && CurrentCharacters != null && CharacterGroups.Count == 0;
+
+    private void RebuildCharacters()
+    {
+        CharacterGroups.Clear();
+        var list = CurrentCharacters;
+        if (list != null)
+        {
+            var visible = list.Where(c => ShowSpoilers || c.Spoiler == 0).ToList();
+            void AddGroup(string role, string title)
+            {
+                var items = visible.Where(c => c.Role == role).Select(c => new CharacterItem(c, ShowSpoilers)).ToList();
+                if (items.Count > 0) CharacterGroups.Add(new CharacterGroup(title, items));
+            }
+            AddGroup("main", "Главный герой");
+            AddGroup("primary", "Главные персонажи");
+            AddGroup("side", "Второстепенные персонажи");
+            AddGroup("appears", "Эпизодические");
+            var other = visible.Where(c => c.Role is not ("main" or "primary" or "side" or "appears"))
+                .Select(c => new CharacterItem(c, ShowSpoilers)).ToList();
+            if (other.Count > 0) CharacterGroups.Add(new CharacterGroup("Прочие", other));
+        }
+        OnPropertyChanged(nameof(CharactersCountBadge));
+        OnPropertyChanged(nameof(HiddenSpoilerCharactersCount));
+        OnPropertyChanged(nameof(HasNoCharacters));
+    }
+
+    private async Task LoadCharactersAsync(bool forceRefresh)
+    {
+        if (!HasVndb || IsLoadingCharacters) return;
+        _charCts?.Cancel();
+        _charCts = new CancellationTokenSource();
+        IsLoadingCharacters = true;
+        CharactersError = null;
+        OnPropertyChanged(nameof(HasNoCharacters));
+        try
+        {
+            var ct = _charCts.Token;
+            _loadedCharacters = await Task.Run(() => AppServices.Metadata.GetCharactersAsync(Game, forceRefresh, ct), ct);
+            RebuildCharacters();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            CharactersError = ex.Message;
+            Log.Warn($"Персонажи {Game.VndbId}: {ex.Message}");
+        }
+        finally
+        {
+            IsLoadingCharacters = false;
+            OnPropertyChanged(nameof(HasNoCharacters));
+        }
+    }
+
+    [RelayCommand] private Task RefreshCharacters() => LoadCharactersAsync(forceRefresh: true);
+    [RelayCommand] private void OpenCharacter(CharacterItem ch) => Shell.OpenUrl(ch.Url);
 
     [RelayCommand] private void OpenTag(TagView t) => Shell.OpenUrl(t.Url);
 

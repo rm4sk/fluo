@@ -315,6 +315,11 @@
                 <WrapPanel>
                     <RadioButton Style="{StaticResource Tab}" Tag="description" Content="Описание" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=description, Mode=OneWay}"/>
                     <RadioButton Style="{StaticResource Tab}" Tag="info" Content="Информация" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=info, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource Tab}" Tag="characters" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=characters, Mode=OneWay}">
+                        <TextBlock>
+                            <Run Text="Персонажи"/><Run Text="{Binding CharactersCountBadge, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+                        </TextBlock>
+                    </RadioButton>
                     <RadioButton Style="{StaticResource Tab}" Tag="genres" Content="Жанры" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=genres, Mode=OneWay}"/>
                     <RadioButton Style="{StaticResource Tab}" Tag="tags" Content="Теги VNDB" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=tags, Mode=OneWay}"/>
                     <RadioButton Style="{StaticResource Tab}" Tag="screenshots" IsChecked="{Binding Tab, Converter={StaticResource EqToBool}, ConverterParameter=screenshots, Mode=OneWay}">
@@ -419,6 +424,179 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <!-- ===== Персонажи ===== -->
+                <StackPanel Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=characters}">
+                    <DockPanel Margin="0,0,0,14" Visibility="{Binding HasVndb, Converter={StaticResource BoolToVis}}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowSpoilers}" VerticalAlignment="Center" Margin="0,0,14,0">
+                                <TextBlock>
+                                    <Run Text="Показать спойлеры"/>
+                                    <Run Text="{Binding HiddenSpoilerCharactersCount, Mode=OneWay, StringFormat=({0})}" Foreground="{DynamicResource MutedBrush}"/>
+                                </TextBlock>
+                            </CheckBox>
+                            <Button Command="{Binding RefreshCharactersCommand}" IsEnabled="{Binding IsLoadingCharacters, Converter={StaticResource InvBool}}"
+                                    Padding="10,5" ToolTip="Загрузить актуальный список персонажей с VNDB">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Обновить" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Text="Данные о персонажах с VNDB. Щелчок по имени открывает страницу персонажа на vndb.org."
+                                   Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <!-- Игра не связана с VNDB -->
+                    <StackPanel Visibility="{Binding NeedsIdentify, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                        <TextBlock Text="Персонажи загружаются из VNDB. Свяжите игру с VNDB, чтобы увидеть список персонажей." Style="{StaticResource Sub}"/>
+                        <Button Content="Определить игру" Style="{StaticResource AccentButton}" Command="{Binding IdentifyCommand}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                    </StackPanel>
+
+                    <!-- Загрузка -->
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0" Visibility="{Binding IsLoadingCharacters, Converter={StaticResource BoolToVis}}">
+                        <ProgressBar Width="120" IsIndeterminate="True" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="Загрузка персонажей из VNDB…" Style="{StaticResource Sub}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Ошибка загрузки -->
+                    <Border Style="{StaticResource Panel}" Margin="0,8,0,0" Visibility="{Binding CharactersError, Converter={StaticResource StrToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Повторить" Command="{Binding RefreshCharactersCommand}" Margin="12,0,0,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Не удалось загрузить персонажей" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                                <TextBlock Text="{Binding CharactersError}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Список групп персонажей -->
+                    <ItemsControl ItemsSource="{Binding CharacterGroups}" Visibility="{Binding IsLoadingCharacters, Converter={StaticResource InvBoolToVis}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:CharacterGroup}">
+                                <StackPanel Margin="0,4,0,18">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource H3}" Margin="0,0,0,10"/>
+                                    <ItemsControl ItemsSource="{Binding Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:CharacterItem}">
+                                                <Border Style="{StaticResource Panel}" Padding="16" Margin="0,0,0,12">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="116"/>
+                                                            <ColumnDefinition Width="18"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <!-- Портрет -->
+                                                        <Border Width="116" Height="156" CornerRadius="8" Background="{DynamicResource Panel2Brush}"
+                                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" VerticalAlignment="Top" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Border Background="{DynamicResource PlaceholderGradient}" Visibility="{Binding Portrait, Converter={StaticResource NullToVis}}">
+                                                                    <TextBlock Text="{Binding Initials}" FontFamily="{StaticResource DisplayFont}" FontSize="30" Opacity="0.55"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                </Border>
+                                                                <Image Source="{Binding Portrait}" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                                       RenderOptions.BitmapScalingMode="HighQuality">
+                                                                    <Image.Style>
+                                                                        <Style TargetType="Image">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsNsfwPortrait}" Value="True">
+                                                                                    <Setter Property="Effect">
+                                                                                        <Setter.Value>
+                                                                                            <BlurEffect Radius="24"/>
+                                                                                        </Setter.Value>
+                                                                                    </Setter>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Image.Style>
+                                                                </Image>
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <!-- Описание и параметры -->
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Command="{Binding ToggleTranslateCommand}" Padding="9,3" FontSize="12"
+                                                                        Style="{StaticResource GhostButton}" VerticalAlignment="Top"
+                                                                        Visibility="{Binding TranslateAvailable, Converter={StaticResource BoolToVis}}"
+                                                                        ToolTip="Перевести описание персонажа">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="&#xF2B7;" FontFamily="{StaticResource IconFont}" FontSize="11.5" VerticalAlignment="Center"/>
+                                                                        <TextBlock Text="{Binding TranslateButtonText}" Margin="6,0,0,0"/>
+                                                                    </StackPanel>
+                                                                </Button>
+                                                                <WrapPanel VerticalAlignment="Center">
+                                                                    <TextBlock FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,2">
+                                                                        <Hyperlink NavigateUri="{Binding Url}" RequestNavigate="OnLink" Foreground="{DynamicResource TextBrush}" TextDecorations="None">
+                                                                            <Run Text="{Binding Name, Mode=OneWay}"/>
+                                                                        </Hyperlink>
+                                                                    </TextBlock>
+                                                                    <TextBlock Text="{Binding Original}" Foreground="{DynamicResource MutedBrush}" FontSize="13.5"
+                                                                               VerticalAlignment="Center" Margin="0,0,10,2"
+                                                                               Visibility="{Binding Original, Converter={StaticResource StrToVis}}"/>
+                                                                    <Border CornerRadius="10" Padding="9,2" Margin="0,0,6,2" VerticalAlignment="Center">
+                                                                        <Border.Style>
+                                                                            <Style TargetType="Border">
+                                                                                <Setter Property="Background" Value="{DynamicResource ChipBrush}"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsMainRole}" Value="True">
+                                                                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
+                                                                        <TextBlock Text="{Binding RoleName}" FontSize="11.5" Foreground="{DynamicResource TextBrush}"/>
+                                                                    </Border>
+                                                                    <Border CornerRadius="10" Padding="8,2" Margin="0,0,6,2" Background="#26FFC857" VerticalAlignment="Center"
+                                                                            Visibility="{Binding IsSpoiler, Converter={StaticResource BoolToVis}}">
+                                                                        <TextBlock Text="{Binding SpoilerBadge}" FontSize="11" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold"/>
+                                                                    </Border>
+                                                                </WrapPanel>
+                                                            </DockPanel>
+
+                                                            <TextBlock Text="{Binding MetaLine}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
+                                                                       TextWrapping="Wrap" Margin="0,5,0,0"
+                                                                       Visibility="{Binding HasMetaLine, Converter={StaticResource BoolToVis}}"/>
+
+                                                            <TextBlock Text="{Binding DescriptionShown}" Foreground="{DynamicResource SubTextBrush}" FontSize="13.5"
+                                                                       LineHeight="21" TextWrapping="Wrap" Margin="0,9,0,0"
+                                                                       Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}"/>
+
+                                                            <ItemsControl ItemsSource="{Binding Traits}" Margin="0,10,0,0"
+                                                                          Visibility="{Binding HasTraits, Converter={StaticResource BoolToVis}}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel/>
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate DataType="{x:Type vm:CharacterTraitView}">
+                                                                        <Border Background="{DynamicResource ChipBrush}" CornerRadius="11" Padding="9,2.5" Margin="0,0,6,5"
+                                                                                ToolTip="{Binding Tooltip}">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"/>
+                                                                                <TextBlock Text=" ⚠" FontSize="11" Foreground="{DynamicResource WarningBrush}"
+                                                                                           Visibility="{Binding IsSpoiler, Converter={StaticResource BoolToVis}}"/>
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="В VNDB нет данных о персонажах этой новеллы." Style="{StaticResource Sub}"
+                               Visibility="{Binding HasNoCharacters, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
 
                 <!-- ===== Жанры ===== -->
                 <StackPanel Visibility="{Binding DataContext.Tab, ElementName=Root, Converter={StaticResource EqToVis}, ConverterParameter=genres}" MaxWidth="980" HorizontalAlignment="Left">

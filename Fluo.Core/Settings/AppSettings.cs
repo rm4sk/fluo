@@ -115,6 +115,8 @@ public sealed class AppSettings
     public string ScreenshotFormat { get; set; } = "png";   // png / jpg
     public int JpegQuality { get; set; } = 92;
     public bool ScreenshotSound { get; set; } = true;
+    public string? ScreenshotsFolder { get; set; }          // null — папка по умолчанию (AppPaths.ScreenshotsDir)
+    public string? ScreenshotPrefix { get; set; }           // кастомный префикс имени файла (поддерживает {game})
     public int CoverMaxWidth { get; set; } = 0;              // 0 = как есть
 
     // Оверлей

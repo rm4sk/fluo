@@ -8,17 +8,25 @@ public static partial class VndbMarkup
     [GeneratedRegex(@"\[url=[^\]]*\](.*?)\[/url\]", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Url();
 
+    [GeneratedRegex(@"\[spoiler\].*?\[/spoiler\]", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex SpoilerBlock();
+
     [GeneratedRegex(@"\[/?(b|i|u|s|quote|raw|code|spoiler)\]", RegexOptions.IgnoreCase)]
     private static partial Regex SimpleTags();
 
-    /// <summary>Убирает BBCode-разметку описаний VNDB, оставляя текст ссылок.</summary>
-    public static string? ToPlainText(string? s)
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex ExtraBlankLines();
+
+    /// <summary>Убирает BBCode-разметку описаний VNDB, оставляя текст ссылок. При hideSpoilers удаляет блоки [spoiler]…[/spoiler].</summary>
+    public static string? ToPlainText(string? s, bool hideSpoilers = false)
     {
         if (string.IsNullOrWhiteSpace(s)) return null;
+        if (hideSpoilers) s = SpoilerBlock().Replace(s, "");
         s = Url().Replace(s, "$1");
         s = SimpleTags().Replace(s, "");
-        s = s.Replace("\r\n", "\n").Trim();
-        return s;
+        s = s.Replace("\r\n", "\n");
+        s = ExtraBlankLines().Replace(s, "\n\n").Trim();
+        return s.Length == 0 ? null : s;
     }
 }
 

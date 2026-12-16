@@ -18,17 +18,51 @@ public sealed class ScreenshotService
 
     public ScreenshotService(Database db) => _db = db;
 
+    public static string RootFolder
+    {
+        get
+        {
+            var custom = AppServices.Settings.Current.ScreenshotsFolder?.Trim();
+            return string.IsNullOrWhiteSpace(custom) ? AppPaths.ScreenshotsDir : custom;
+        }
+    }
+
     public static string FolderFor(long gameId)
     {
-        var dir = Path.Combine(AppPaths.ScreenshotsDir, gameId.ToString());
+        var dir = Path.Combine(RootFolder, gameId.ToString());
         Directory.CreateDirectory(dir);
         return dir;
     }
 
-    private static string NewPath(long gameId, string ext)
+    private static string SanitizeFilePart(string s)
     {
-        var dir = FolderFor(gameId);
-        var baseName = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+        var invalid = Path.GetInvalidFileNameChars();
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+        {
+            if (Array.IndexOf(invalid, ch) >= 0) sb.Append('_');
+            else sb.Append(ch);
+        }
+        return sb.ToString().Trim().TrimEnd('.');
+    }
+
+    public static string BuildBaseName(string? prefix, string? gameTitle, DateTime now)
+    {
+        var stamp = now.ToString("yyyy-MM-dd_HH-mm-ss");
+        if (string.IsNullOrWhiteSpace(prefix)) return stamp;
+        var expanded = System.Text.RegularExpressions.Regex.Replace(
+            prefix, @"\{game\}", gameTitle ?? "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var clean = SanitizeFilePart(expanded);
+        if (clean.Length > 80) clean = clean[..80].TrimEnd(' ', '.');
+        if (clean.Length == 0) return stamp;
+        var sep = clean.EndsWith('_') || clean.EndsWith('-') || clean.EndsWith(' ') ? "" : "_";
+        return $"{clean}{sep}{stamp}";
+    }
+
+    private static string NewPath(Game game, string ext)
+    {
+        var dir = FolderFor(game.Id);
+        var baseName = BuildBaseName(AppServices.Settings.Current.ScreenshotPrefix, game.DisplayTitle, DateTime.Now);
         var path = Path.Combine(dir, baseName + ext);
         for (int i = 2; File.Exists(path); i++) path = Path.Combine(dir, $"{baseName}_{i}{ext}");
         return path;
@@ -73,7 +107,7 @@ public sealed class ScreenshotService
     {
         if (upscaling && AppServices.Upscaler.IsAlive)
         {
-            var png = NewPath(game.Id, ".png");
+            var png = NewPath(game, ".png");
             var (ok, err) = await AppServices.Upscaler.ScreenshotAsync(png, TimeSpan.FromSeconds(5));
             if (ok && File.Exists(png))
             {
@@ -90,7 +124,7 @@ public sealed class ScreenshotService
         if (hwnd == IntPtr.Zero || !Win32.IsWindow(hwnd)) throw new InvalidOperationException("Окно игры не найдено.");
         if (Win32.IsIconic(hwnd)) throw new InvalidOperationException("Окно игры свёрнуто.");
         var shot = await Task.Run(() => CaptureWindow(hwnd)) ?? throw new InvalidOperationException("Не удалось получить изображение окна.");
-        var path = NewPath(game.Id, Ext);
+        var path = NewPath(game, Ext);
         await Task.Run(() => Save(shot, path));
         return Register(game.Id, path, source);
     }

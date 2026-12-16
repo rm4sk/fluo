@@ -55,8 +55,8 @@ internal sealed class ScalingSession : IDisposable
     public IntPtr FrameEventHandle => _capture?.FrameEventHandle ?? IntPtr.Zero;
     public string Algorithm => _opt.Algorithm;
 
-    // Interval for the next wake-up when nothing else happens (cursor polling at monitor rate when drawing it).
-    public double WaitMs => _paused ? 100 : (_cursor != null && _cursor.IsCaptured ? Math.Max(2.0, 1000.0 / _monitorHz) : 50);
+    // Interval for the next wake-up when nothing else happens (cursor polling at monitor rate when drawing it, fast polling when outside so re-entry is instant).
+    public double WaitMs => _paused ? 100 : (_cursor != null && _cursor.IsCaptured ? Math.Max(2.0, 1000.0 / _monitorHz) : (_cursor != null && _cursor.NeedsPolling ? 16 : 50));
 
     public SessionInfo Start()
     {
@@ -78,6 +78,7 @@ internal sealed class ScalingSession : IDisposable
         _compositor = new Compositor(_gpu);
         _cursor = new CursorManager(_gpu, _opt.CursorCapture, _opt.DrawCursor, _opt.AdjustCursorSpeed);
         _cursor.SetExclusionRects(_exclusions);
+        _window.RawMouseDelta += (dx, dy) => _cursor?.OnRawMouseDelta(dx, dy);
 
         ComputeLayout(_client.Width, _client.Height);
         // Pre-build the effect chain for the current client size (compiles only this algorithm's shaders).
@@ -120,7 +121,7 @@ internal sealed class ScalingSession : IDisposable
         var dstScreen = RECT.FromXYWH(_monitor.Left + _dst.Left, _monitor.Top + _dst.Top, _dst.Width, _dst.Height);
         var vis = RECT.Intersect(RECT.Intersect(_dst, _box), new RECT(0, 0, _monitor.Width, _monitor.Height));
         var visScreen = RECT.FromXYWH(_monitor.Left + vis.Left, _monitor.Top + vis.Top, vis.Width, vis.Height);
-        _cursor.UpdateGeometry(_client, dstScreen, visScreen);
+        _cursor.UpdateGeometry(_client, dstScreen, visScreen, _monitor);
     }
 
     private void RebuildPipeline(int sw, int sh)
@@ -163,7 +164,8 @@ internal sealed class ScalingSession : IDisposable
         var fg = Win32.GetForegroundWindow();
         uint fgPid = fg != IntPtr.Zero ? Win32.GetWindowPid(fg) : 0;
         bool gameFg = fg == hwnd || (fgPid != 0 && fgPid == _gamePid);
-        bool friendlyFg = _opt.IgnoreFocus || fg == IntPtr.Zero || fgPid == OurPid || _opt.FriendlyPids.Contains(fgPid);
+        bool otherMonitorFg = fg != IntPtr.Zero && !Win32.IsWindowOnMonitor(fg, _monitor);
+        bool friendlyFg = _opt.IgnoreFocus || fg == IntPtr.Zero || fgPid == OurPid || _opt.FriendlyPids.Contains(fgPid) || otherMonitorFg;
 
         if (_paused)
         {

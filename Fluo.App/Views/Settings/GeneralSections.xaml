@@ -497,7 +497,17 @@
                     <c:SettingRow Title="Звук при снимке">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ScreenshotSound}"/>
                     </c:SettingRow>
-                    <c:SettingRow Title="Папки с изображениями" Description="Скриншоты, обложки и баннеры хранятся в папке данных Fluo, отдельно от файлов игр.">
+                    <c:SettingRow Title="Папка сохранения скриншотов" Description="{Binding ScreenshotsFolderDescription}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource GhostButton}" Content="По умолчанию" Command="{Binding ResetScreenshotsFolderCommand}"
+                                    Visibility="{Binding HasCustomScreenshotsFolder, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE838;" Content="Выбрать…" Command="{Binding BrowseScreenshotsFolderCommand}" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Префикс названия скриншотов" Description="{Binding ScreenshotPrefixDescription}">
+                        <TextBox Width="250" MaxLength="80" Text="{Binding ScreenshotPrefix, UpdateSourceTrigger=PropertyChanged}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Папки с изображениями" Description="Быстрый доступ к папкам со скриншотами, обложками и баннерами.">
                         <StackPanel Orientation="Horizontal">
                             <Button Style="{StaticResource IconTextButton}" Tag="&#xE722;" Content="Скриншоты" Command="{Binding OpenScreenshotsFolderCommand}"/>
                             <Button Style="{StaticResource IconTextButton}" Tag="&#xE8B9;" Content="Обложки" Margin="8,0,0,0" Command="{Binding OpenCoversFolderCommand}"/>

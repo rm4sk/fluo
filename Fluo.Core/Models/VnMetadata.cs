@@ -27,6 +27,8 @@ public sealed class VnMetadata
     public List<VnScreenshot> Screenshots { get; set; } = new();
     public List<VnTag> Tags { get; set; } = new();
     public List<string> Genres { get; set; } = new();
+    /// <summary>Кэш персонажей VN из VNDB (null — ещё не загружались).</summary>
+    public List<VnCharacter>? Characters { get; set; }
     public DateTime FetchedUtc { get; set; }
 
     [JsonIgnore]
@@ -72,6 +74,44 @@ public sealed class VnTag
     /// <summary>cont — содержание, ero — сексуальное содержание, tech — технические.</summary>
     public string Category { get; set; } = "cont";
     public double Rating { get; set; }
+    public int Spoiler { get; set; }
+}
+
+public sealed class VnCharacter
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Original { get; set; }
+    public List<string> Aliases { get; set; } = new();
+    /// <summary>Исходное описание VNDB (сохраняет блоки [spoiler] для переключения видимости спойлеров).</summary>
+    public string? Description { get; set; }
+    /// <summary>main / primary / side / appears</summary>
+    public string Role { get; set; } = "appears";
+    public int Spoiler { get; set; }
+    public string? ImageUrl { get; set; }
+    public double ImageSexual { get; set; }
+    public double ImageViolence { get; set; }
+    /// <summary>m / f / b / a (без спойлеров)</summary>
+    public string? Sex { get; set; }
+    public string? SexSpoiler { get; set; }
+    public int? Age { get; set; }
+    /// <summary>[месяц, день]</summary>
+    public int[]? Birthday { get; set; }
+    public string? BloodType { get; set; }
+    public int? Height { get; set; }
+    public int? Weight { get; set; }
+    public int? Bust { get; set; }
+    public int? Waist { get; set; }
+    public int? Hips { get; set; }
+    public string? Cup { get; set; }
+    public List<VnCharacterTrait> Traits { get; set; } = new();
+}
+
+public sealed class VnCharacterTrait
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Group { get; set; }
     public int Spoiler { get; set; }
 }
 

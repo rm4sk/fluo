@@ -57,6 +57,49 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Компактное поле поиска в шапке: без яркой рамки в покое и с аккуратными отступами от краёв окна -->
+        <Style x:Key="HeaderSearchBox" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="32,0,28,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource InputBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Кнопка настроек в правом верхнем углу с индикацией активного раздела -->
+        <Style x:Key="SettingsIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActiveTab}" Value="settings">
+                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
@@ -82,7 +125,6 @@
                     <Image Source="Assets/fluo.png" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"
                            VerticalAlignment="Center" Margin="-1,0,0,0"/>
                     <TextBlock Text="fluo" FontFamily="{StaticResource DisplayFont}" FontSize="21" FontWeight="SemiBold" Margin="9,-3,0,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="VN LIBRARY" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" Margin="8,4,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
@@ -90,29 +132,29 @@
                             WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Назад" Margin="0,0,10,0"/>
                     <RadioButton Style="{StaticResource TopNav}" Content="БИБЛИОТЕКА" GroupName="top" Click="OnNavLibrary" x:Name="NavLib"/>
                     <RadioButton Style="{StaticResource TopNav}" Content="СТАТИСТИКА" GroupName="top" Command="{Binding ShowStatsCommand}" x:Name="NavStats"/>
-                    <RadioButton Style="{StaticResource TopNav}" Content="НАСТРОЙКИ" GroupName="top" Command="{Binding ShowSettingsCommand}" x:Name="NavSettings"/>
                 </StackPanel>
 
                 <!-- Поиск -->
-                <Grid Grid.Column="2" MaxWidth="460" HorizontalAlignment="Stretch" Margin="20,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
-                    <TextBox x:Name="SearchBox" Text="{Binding Library.SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,7,30,7"
+                <Grid Grid.Column="2" MaxWidth="290" HorizontalAlignment="Stretch" Margin="18,0" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource HeaderSearchBox}"
+                             Text="{Binding Library.SearchText, UpdateSourceTrigger=PropertyChanged}"
                              GotKeyboardFocus="OnSearchFocus" KeyDown="OnSearchKey"/>
-                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" HorizontalAlignment="Left" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"/>
-                    <TextBlock Text="Поиск по библиотеке  (Ctrl+F)" Foreground="{DynamicResource MutedBrush}" Margin="35,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="13" HorizontalAlignment="Left" Margin="11,0,0,0" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"/>
+                    <TextBlock Text="Поиск по библиотеке" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                Visibility="{Binding Library.SearchText, Converter={StaticResource StrToVis}, ConverterParameter=inv}" x:Name="SearchHint"/>
-                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Width="26" Height="26" HorizontalAlignment="Right" Margin="0,0,3,0"
+                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,4,0"
                             Click="OnClearSearch" Visibility="{Binding Library.SearchText, Converter={StaticResource StrToVis}}"/>
                 </Grid>
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <Button x:Name="AddBtn" Style="{StaticResource AccentButton}" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAddClick" Padding="14,7">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text="Добавить" Margin="8,0,0,0"/>
-                        </StackPanel>
+                    <Button x:Name="AddBtn" Style="{StaticResource AccentButton}" Width="34" Height="34" Padding="0"
+                            WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAddClick" ToolTip="Добавить игру или директорию">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                     </Button>
                     <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Command="{Binding ScanCommand}" Margin="6,0,0,0"
                             WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Обновить библиотеку (сканировать директории)"/>
+                    <Button x:Name="NavSettings" Style="{StaticResource SettingsIconButton}" Content="&#xE713;" Command="{Binding ShowSettingsCommand}" Margin="2,0,0,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Настройки"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top">

@@ -518,13 +518,65 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string ScreenshotFormat
     {
         get => S.ScreenshotFormat == "jpg" ? "jpg" : "png";
-        set { if (Set(ScreenshotFormat, value == "jpg" ? "jpg" : "png", s => s.ScreenshotFormat = value == "jpg" ? "jpg" : "png")) OnPropertyChanged(nameof(IsJpeg)); }
+        set
+        {
+            if (Set(ScreenshotFormat, value == "jpg" ? "jpg" : "png", s => s.ScreenshotFormat = value == "jpg" ? "jpg" : "png"))
+            {
+                OnPropertyChanged(nameof(IsJpeg));
+                OnPropertyChanged(nameof(ScreenshotPrefixDescription));
+            }
+        }
     }
     public bool IsJpeg => ScreenshotFormat == "jpg";
     public int JpegQuality { get => S.JpegQuality; set => Set(S.JpegQuality, Math.Clamp(value, 50, 100), s => s.JpegQuality = Math.Clamp(value, 50, 100)); }
     public bool ScreenshotSound { get => S.ScreenshotSound; set => Set(S.ScreenshotSound, value, s => s.ScreenshotSound = value); }
 
-    [RelayCommand] private void OpenScreenshotsFolder() { Directory.CreateDirectory(AppPaths.ScreenshotsDir); Shell.OpenFolder(AppPaths.ScreenshotsDir); }
+    public bool HasCustomScreenshotsFolder => !string.IsNullOrWhiteSpace(S.ScreenshotsFolder);
+    public string ScreenshotsFolderDescription => HasCustomScreenshotsFolder
+        ? S.ScreenshotsFolder!
+        : $"По умолчанию: {AppPaths.ScreenshotsDir}";
+
+    public string ScreenshotPrefix
+    {
+        get => S.ScreenshotPrefix ?? "";
+        set
+        {
+            var v = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (Set(S.ScreenshotPrefix, v, s => s.ScreenshotPrefix = v))
+                OnPropertyChanged(nameof(ScreenshotPrefixDescription));
+        }
+    }
+
+    public string ScreenshotPrefixDescription
+    {
+        get
+        {
+            var sample = ScreenshotService.BuildBaseName(S.ScreenshotPrefix, "Steins;Gate", DateTime.Now) + "." + ScreenshotFormat;
+            return $"Добавляется в начало имени файла (можно использовать {{game}} для названия игры). Пример: {sample}";
+        }
+    }
+
+    [RelayCommand]
+    private void BrowseScreenshotsFolder()
+    {
+        var f = Dialogs.Dialogs.PickFolder("Выберите папку для сохранения скриншотов");
+        if (f == null) return;
+        S.ScreenshotsFolder = f;
+        SaveNow();
+        OnPropertyChanged(nameof(HasCustomScreenshotsFolder));
+        OnPropertyChanged(nameof(ScreenshotsFolderDescription));
+    }
+
+    [RelayCommand]
+    private void ResetScreenshotsFolder()
+    {
+        S.ScreenshotsFolder = null;
+        SaveNow();
+        OnPropertyChanged(nameof(HasCustomScreenshotsFolder));
+        OnPropertyChanged(nameof(ScreenshotsFolderDescription));
+    }
+
+    [RelayCommand] private void OpenScreenshotsFolder() { var dir = ScreenshotService.RootFolder; Directory.CreateDirectory(dir); Shell.OpenFolder(dir); }
     [RelayCommand] private void OpenCoversFolder() { Directory.CreateDirectory(AppPaths.CoversDir); Shell.OpenFolder(AppPaths.CoversDir); }
     [RelayCommand] private void OpenBannersFolder() { Directory.CreateDirectory(AppPaths.BannersDir); Shell.OpenFolder(AppPaths.BannersDir); }
 

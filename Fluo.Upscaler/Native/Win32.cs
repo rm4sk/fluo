@@ -76,6 +76,44 @@ internal struct BITMAPINFOHEADER
 }
 
 internal delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+internal delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUTDEVICE
+{
+    public ushort usUsagePage;
+    public ushort usUsage;
+    public uint dwFlags;
+    public IntPtr hwndTarget;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUTHEADER
+{
+    public uint dwType;
+    public uint dwSize;
+    public IntPtr hDevice;
+    public IntPtr wParam;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWMOUSE
+{
+    public ushort usFlags;
+    public ushort usPad;
+    public uint ulButtons;
+    public uint ulRawButtons;
+    public int lLastX;
+    public int lLastY;
+    public uint ulExtraInformation;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUT_MOUSE
+{
+    public RAWINPUTHEADER header;
+    public RAWMOUSE mouse;
+}
 
 internal static class Win32
 {
@@ -85,14 +123,17 @@ internal static class Win32
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4, SW_SHOWNA = 8;
     public const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_NOMOVE = 0x2, SWP_NOSIZE = 0x1, SWP_NOOWNERZORDER = 0x200;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
-    public const uint WM_DESTROY = 0x2, WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_NCHITTEST = 0x84, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12, WM_SETCURSOR = 0x20;
+    public const uint WM_DESTROY = 0x2, WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_NCHITTEST = 0x84, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12, WM_SETCURSOR = 0x20, WM_INPUT = 0x00FF;
     public const int HTTRANSPARENT = -1, MA_NOACTIVATE = 3;
     public const uint PM_REMOVE = 1;
     public const uint QS_ALLINPUT = 0x4FF;
     public const uint WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258, WAIT_FAILED = 0xFFFFFFFF;
-    public const uint MONITOR_DEFAULTTONEAREST = 2;
+    public const uint MONITOR_DEFAULTTONULL = 0, MONITOR_DEFAULTTONEAREST = 2;
     public const int ENUM_CURRENT_SETTINGS = -1;
     public const uint CURSOR_SHOWING = 1;
+    public const uint RID_INPUT = 0x10000003, RIM_TYPEMOUSE = 0, RIDEV_REMOVE = 0x00000001, RIDEV_INPUTSINK = 0x00000100;
+    public const ushort MOUSE_MOVE_ABSOLUTE = 0x01;
+    public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
     public const uint DI_NORMAL = 3;
     public const uint PW_CLIENTONLY = 1, PW_RENDERFULLCONTENT = 2;
     public const uint SPI_GETMOUSESPEED = 0x70, SPI_SETMOUSESPEED = 0x71, SPIF_SENDCHANGE = 0x2;
@@ -122,8 +163,13 @@ internal static class Win32
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref POINT pt);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    [DllImport("user32.dll")] public static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool GetMonitorInfoW(IntPtr mon, ref MONITORINFOEXW mi);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string? device, int mode, ref DEVMODEW dm);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] pRawInputDevices, uint uiNumDevices, uint cbSize);
+    [DllImport("user32.dll")] public static extern uint GetRawInputData(IntPtr hRawInput, uint uiCommand, IntPtr pData, ref uint pcbSize, uint cbSizeHeader);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT pt);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -207,4 +253,30 @@ internal static class Win32
     }
 
     public static uint GetWindowPid(IntPtr hwnd) { GetWindowThreadProcessId(hwnd, out var pid); return pid; }
+
+    public static bool IsAnyMouseButtonDown() =>
+        (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 ||
+        (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 ||
+        (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+
+    public static List<RECT> GetAllMonitors()
+    {
+        var list = new List<RECT>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMon, IntPtr _, ref RECT _, IntPtr _) =>
+        {
+            var mi = new MONITORINFOEXW { cbSize = (uint)Marshal.SizeOf<MONITORINFOEXW>(), szDevice = "" };
+            if (GetMonitorInfoW(hMon, ref mi)) list.Add(mi.rcMonitor);
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    public static bool IsWindowOnMonitor(IntPtr hwnd, RECT monitor)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        if (TryGetMonitor(hwnd, out var mon, out _) && mon.Equals(monitor)) return true;
+        var bounds = GetExtendedFrameBounds(hwnd);
+        var inter = RECT.Intersect(bounds, monitor);
+        return inter.Width > 16 && inter.Height > 16;
+    }
 }

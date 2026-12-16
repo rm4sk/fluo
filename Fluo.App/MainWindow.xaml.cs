@@ -81,7 +81,6 @@ public partial class MainWindow : Window
         {
             NavLib.IsChecked = ViewModel.ActiveTab == "library";
             NavStats.IsChecked = ViewModel.ActiveTab == "stats";
-            NavSettings.IsChecked = ViewModel.ActiveTab == "settings";
         }
     }
 
