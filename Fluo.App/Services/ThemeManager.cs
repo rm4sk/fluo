@@ -65,13 +65,78 @@ public static class ThemeManager
     };
 
     public static string Current { get; private set; } = "Dark";
+    public static string CurrentFont { get; private set; } = "System";
     public static ThemeDef CurrentDef { get; private set; } = Themes[0];
     public static bool IsDark => CurrentDef.IsDark;
     public static event Action? ThemeChanged;
 
     private static ResourceDictionary? _applied;
+    private static ResourceDictionary? _appliedFont;
 
     public static ThemeDef Find(string? id) => Themes.FirstOrDefault(t => t.Id == id) ?? Themes[0];
+
+    /// <summary>Применяет шрифт и оптимизированную под него типографику (System / GoogleSans).</summary>
+    public static void ApplyFont(string? fontId)
+    {
+        bool google = string.Equals(fontId, "GoogleSans", StringComparison.OrdinalIgnoreCase);
+        var d = new ResourceDictionary();
+        if (google)
+        {
+            var gs = new FontFamily(new Uri("pack://application:,,,/Fluo;component/Assets/Fonts/"), "./#Google Sans");
+            d["UiFont"] = gs;
+            d["DisplayFont"] = gs;
+            d["BaseFontSize"] = 13.5;
+            d["H1FontSize"] = 29.0;
+            d["H2FontSize"] = 20.0;
+            d["H3FontSize"] = 15.0;
+            d["TopNavFontSize"] = 13.5;
+            d["H1Weight"] = FontWeights.SemiBold;
+            d["H2Weight"] = FontWeights.Medium;
+            d["H3Weight"] = FontWeights.Medium;
+            d["UiEmphasisWeight"] = FontWeights.Medium;
+            d["SettingTitleWeight"] = FontWeights.Medium;
+            d["ButtonWeight"] = FontWeights.Medium;
+            d["AccentButtonWeight"] = FontWeights.Medium;
+            d["PlayButtonWeight"] = FontWeights.SemiBold;
+            d["CardTitleLineHeight"] = 19.0;
+            d["CardTitleMaxHeight"] = 40.0;
+            d["DescriptionFontSize"] = 14.0;
+            d["DescriptionLineHeight"] = 24.0;
+            d["SubLineHeight"] = 21.0;
+            d["HintLineHeight"] = 18.0;
+        }
+        else
+        {
+            d["UiFont"] = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            d["DisplayFont"] = new FontFamily("Segoe UI Variable Display, Segoe UI Semibold, Segoe UI");
+            d["BaseFontSize"] = 13.5;
+            d["H1FontSize"] = 30.0;
+            d["H2FontSize"] = 20.0;
+            d["H3FontSize"] = 15.0;
+            d["TopNavFontSize"] = 14.5;
+            d["H1Weight"] = FontWeights.SemiBold;
+            d["H2Weight"] = FontWeights.SemiBold;
+            d["H3Weight"] = FontWeights.SemiBold;
+            d["UiEmphasisWeight"] = FontWeights.SemiBold;
+            d["SettingTitleWeight"] = FontWeights.Normal;
+            d["ButtonWeight"] = FontWeights.Normal;
+            d["AccentButtonWeight"] = FontWeights.SemiBold;
+            d["PlayButtonWeight"] = FontWeights.Bold;
+            d["CardTitleLineHeight"] = 18.0;
+            d["CardTitleMaxHeight"] = 38.0;
+            d["DescriptionFontSize"] = 14.0;
+            d["DescriptionLineHeight"] = 23.0;
+            d["SubLineHeight"] = 20.0;
+            d["HintLineHeight"] = 17.0;
+        }
+
+        var dicts = Application.Current.Resources.MergedDictionaries;
+        if (_appliedFont != null && dicts.IndexOf(_appliedFont) is var i and >= 0) dicts[i] = d;
+        else dicts.Add(d);
+        _appliedFont = d;
+        CurrentFont = google ? "GoogleSans" : "System";
+        ThemeChanged?.Invoke();
+    }
 
     /// <summary>Применяет тему; accent/accent2 — пользовательские цвета (#RRGGBB) или null для цветов темы.</summary>
     public static void Apply(string? theme, string? accent = null, string? accent2 = null)

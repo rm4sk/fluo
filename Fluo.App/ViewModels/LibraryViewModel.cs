@@ -69,7 +69,13 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private bool _isGrid;
     [ObservableProperty] private double _coverWidth;
     [ObservableProperty] private bool _filtersOpen;
+    [ObservableProperty] private string _genreSearch = "";
     [ObservableProperty] private string _tagSearch = "";
+    [ObservableProperty] private bool _genresExpanded = true;
+    [ObservableProperty] private bool _tagsExpanded = true;
+    [ObservableProperty] private bool _splitFilterPanels;
+    [ObservableProperty] private int _selectedGenreCount;
+    [ObservableProperty] private int _selectedTagCount;
     [ObservableProperty] private string? _developerFilter;
     [ObservableProperty] private string? _translatorFilter;
     [ObservableProperty] private string _yearFrom = "";
@@ -84,8 +90,10 @@ public sealed partial class LibraryViewModel : ObservableObject
     [ObservableProperty] private bool _isEmptyLibrary;
 
     public double CoverHeight => Math.Round(CoverWidth * 1.42);
+    public IEnumerable<FilterChip> VisibleGenres =>
+        string.IsNullOrWhiteSpace(GenreSearch) ? GenreChips : GenreChips.Where(g => g.Name.Contains(GenreSearch, StringComparison.OrdinalIgnoreCase));
     public IEnumerable<FilterChip> VisibleTags =>
-        string.IsNullOrWhiteSpace(TagSearch) ? TagChips.Take(60) : TagChips.Where(t => t.Name.Contains(TagSearch, StringComparison.OrdinalIgnoreCase)).Take(60);
+        string.IsNullOrWhiteSpace(TagSearch) ? TagChips.Take(120) : TagChips.Where(t => t.Name.Contains(TagSearch, StringComparison.OrdinalIgnoreCase)).Take(120);
 
     public event Action<GameItem>? OpenRequested;
 
@@ -96,6 +104,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         _sortDescending = s.SortDescending;
         _isGrid = s.ViewMode != "List";
         _coverWidth = Math.Clamp(s.CoverWidth, 120, 320);
+        _splitFilterPanels = s.SplitFilterPanels;
         _refilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         _refilterTimer.Tick += (_, _) => { _refilterTimer.Stop(); ApplyFilter(); };
 
@@ -195,6 +204,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         Translators = games.SelectMany(g => g.Translators).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).ToList();
         OnPropertyChanged(nameof(Translators));
         if (TranslatorFilter != null && !Translators.Contains(TranslatorFilter, StringComparer.OrdinalIgnoreCase)) TranslatorFilter = null;
+        OnPropertyChanged(nameof(VisibleGenres));
         OnPropertyChanged(nameof(VisibleTags));
     }
 
@@ -268,7 +278,16 @@ public sealed partial class LibraryViewModel : ObservableObject
     partial void OnMinHoursChanged(string value) => ScheduleFilter();
     partial void OnMaxHoursChanged(string value) => ScheduleFilter();
     partial void OnFavoritesOnlyChanged(bool value) => ScheduleFilter();
-    partial void OnTagSearchChanged(string value) => OnPropertyChanged(nameof(VisibleTags));
+    partial void OnGenreSearchChanged(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !GenresExpanded) GenresExpanded = true;
+        OnPropertyChanged(nameof(VisibleGenres));
+    }
+    partial void OnTagSearchChanged(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && !TagsExpanded) TagsExpanded = true;
+        OnPropertyChanged(nameof(VisibleTags));
+    }
 
     partial void OnSelectedCategoryChanged(SidebarItem? oldValue, SidebarItem? newValue)
     {
@@ -320,6 +339,8 @@ public sealed partial class LibraryViewModel : ObservableObject
         var q = SearchText.Trim();
         var genres = GenreChips.Where(c => c.IsChecked).Select(c => c.Name).ToList();
         var tags = TagChips.Where(c => c.IsChecked).Select(c => c.Name).ToList();
+        SelectedGenreCount = genres.Count;
+        SelectedTagCount = tags.Count;
         var yFrom = ParseD(YearFrom); var yTo = ParseD(YearTo);
         var hMin = ParseD(MinHours); var hMax = ParseD(MaxHours);
 
@@ -414,11 +435,14 @@ public sealed partial class LibraryViewModel : ObservableObject
         YearFrom = YearTo = MinHours = MaxHours = "";
         MinVndbRating = MinUserRating = 0;
         FavoritesOnly = false;
+        GenreSearch = "";
         TagSearch = "";
         ApplyFilter();
     }
 
     [RelayCommand] private void ToggleFilters() => FiltersOpen = !FiltersOpen;
+    [RelayCommand] private void ToggleGenresExpanded() => GenresExpanded = !GenresExpanded;
+    [RelayCommand] private void ToggleTagsExpanded() => TagsExpanded = !TagsExpanded;
     [RelayCommand] private void SelectCategory(SidebarItem item) => SelectedCategory = item;
     [RelayCommand] private void Open(GameItem item) => OpenRequested?.Invoke(item);
     [RelayCommand] private void Play(GameItem item) => AppServices.Runtime.Play(item.Game);

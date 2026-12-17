@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Fluo Overlay" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
-        SizeToContent="WidthAndHeight" FontFamily="{StaticResource UiFont}" FontSize="12.5" UseLayoutRounding="True">
+        SizeToContent="WidthAndHeight" FontFamily="{DynamicResource UiFont}" FontSize="12.5" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal">
     <Window.Resources>
         <LinearGradientBrush x:Key="OvBrand" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#3DE6C0" Offset="0"/>
@@ -95,14 +96,14 @@
                     </Button.ToolTip>
                     <StackPanel Orientation="Horizontal" Margin="6,0">
                         <TextBlock x:Name="UpIcon" Text="&#xE740;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="UpText" Text="Upscale" FontFamily="{StaticResource UiFont}" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="UpText" Text="Upscale" FontFamily="{DynamicResource UiFont}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
 
                 <!-- Алгоритм -->
                 <Button x:Name="AlgoBtn" Style="{StaticResource OvButton}" Width="Auto" Click="OnAlgoClick" ToolTip="Алгоритм и параметры масштабирования">
                     <StackPanel Orientation="Horizontal" Margin="8,0">
-                        <TextBlock Text="{Binding AlgorithmName}" FontFamily="{StaticResource UiFont}" FontSize="12" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding AlgorithmName}" FontFamily="{DynamicResource UiFont}" FontSize="12" VerticalAlignment="Center" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="6,1,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>

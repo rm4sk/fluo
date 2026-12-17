@@ -118,6 +118,16 @@ public partial class LibraryView : UserControl
 
     private void OnClearDeveloper(object sender, RoutedEventArgs e) { if (Vm != null) Vm.DeveloperFilter = null; }
     private void OnClearTranslator(object sender, RoutedEventArgs e) { if (Vm != null) Vm.TranslatorFilter = null; }
+    private void OnClearGenreSearch(object sender, RoutedEventArgs e) { if (Vm != null) Vm.GenreSearch = ""; }
+    private void OnClearTagSearch(object sender, RoutedEventArgs e) { if (Vm != null) Vm.TagSearch = ""; }
+
+    /// <summary>Надёжная прокрутка жанров и тегов колёсиком мыши независимо от размера окна и вложенных чипов.</summary>
+    private void OnFilterScrollWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer sv || sv.ScrollableHeight <= 0) return;
+        sv.ScrollToVerticalOffset(Math.Clamp(sv.VerticalOffset - e.Delta * 0.45, 0, sv.ScrollableHeight));
+        e.Handled = true;
+    }
 
     private void OnAddFolder(object sender, RoutedEventArgs e) =>
         ((MainWindow)Application.Current.MainWindow).ViewModel.AddFolderCommand.Execute(null);

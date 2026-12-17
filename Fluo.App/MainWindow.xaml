@@ -5,8 +5,8 @@
         xmlns:views="clr-namespace:Fluo.App.Views"
         xmlns:svc="clr-namespace:Fluo.App.Services"
         Title="Fluo — библиотека визуальных новелл" MinWidth="980" MinHeight="620"
-        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="{StaticResource UiFont}" FontSize="13.5" UseLayoutRounding="True"
+        Background="{DynamicResource SidebarBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{DynamicResource UiFont}" FontSize="{DynamicResource BaseFontSize}" UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Ideal" Icon="Assets/fluo.ico">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
@@ -26,12 +26,11 @@
             <views:SettingsView/>
         </DataTemplate>
 
-        <!-- Пункты верхней навигации: текст по центру панели по вертикали (на одном уровне с поиском и кнопками),
-             полоска выбранного раздела — у нижнего края панели. -->
+        <!-- Пункты верхней навигации: слова (по умолчанию) или компактные кнопки-иконки (в настройках внешнего вида). -->
         <Style x:Key="TopNav" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="{DynamicResource TopNavFontSize}"/>
+            <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
             <Setter Property="Margin" Value="0,0,22,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -56,6 +55,37 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CompactTopNav}" Value="True">
+                    <Setter Property="Width" Value="36"/>
+                    <Setter Property="Height" Value="34"/>
+                    <Setter Property="Margin" Value="0,0,2,0"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="RadioButton">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="7" SnapsToDevicePixels="True">
+                                    <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Компактное поле поиска в шапке: без яркой рамки в покое и с аккуратными отступами от краёв окна -->
@@ -119,21 +149,32 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="1" Grid.ColumnSpan="4" Height="1" VerticalAlignment="Bottom"
-                        Background="{DynamicResource LineBrush}" Margin="-1,0,0,0" IsHitTestVisible="False"/>
-
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
                     <!-- Логотип — та же картинка, что и иконка приложения (Assets/fluo.png) -->
                     <Image Source="Assets/fluo.png" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"
                            VerticalAlignment="Center" Margin="-1,0,0,0"/>
-                    <TextBlock Text="fluo" FontFamily="{StaticResource DisplayFont}" FontSize="21" FontWeight="SemiBold" Margin="9,-3,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="fluo" FontFamily="{DynamicResource DisplayFont}" FontSize="21" FontWeight="SemiBold" Margin="9,-3,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
-                    <Button Style="{StaticResource IconButton}" Content="&#xE72B;" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
-                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Назад" Margin="0,0,10,0"/>
-                    <RadioButton Style="{StaticResource TopNav}" Content="БИБЛИОТЕКА" GroupName="top" Click="OnNavLibrary" x:Name="NavLib"/>
-                    <RadioButton Style="{StaticResource TopNav}" Content="СТАТИСТИКА" GroupName="top" Command="{Binding ShowStatsCommand}" x:Name="NavStats"/>
+                    <Button Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
+                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Назад">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="Content" Value="&#xE72B;"/>
+                                <Setter Property="Margin" Value="0,0,10,0"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CompactTopNav}" Value="True">
+                                        <Setter Property="Margin" Value="0,0,6,0"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <RadioButton Style="{StaticResource TopNav}" Content="БИБЛИОТЕКА" Tag="&#xE8F1;" ToolTip="Библиотека"
+                                 ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Click="OnNavLibrary" x:Name="NavLib"/>
+                    <RadioButton Style="{StaticResource TopNav}" Content="СТАТИСТИКА" Tag="&#xE9D2;" ToolTip="Статистика"
+                                 ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Command="{Binding ShowStatsCommand}" x:Name="NavStats"/>
                 </StackPanel>
 
                 <!-- Поиск -->
@@ -173,7 +214,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Боковая панель -->
-            <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <Border Background="{DynamicResource SidebarBrush}">
                 <DockPanel>
                     <!-- Запущенные игры -->
                     <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Runtime.Running}" Margin="10,0,10,10">
@@ -205,7 +246,7 @@
                             <DockPanel Margin="18,6,10,6">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="24" FontSize="11" Content="&#xE712;"
                                         Click="OnCategoriesMenu" ToolTip="Показать или скрыть категории"/>
-                                <TextBlock Text="БИБЛИОТЕКА" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
+                                <TextBlock Text="КАТЕГОРИИ" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding Library.Categories}">
                                 <ItemsControl.ItemTemplate>
@@ -252,66 +293,52 @@
                             <TextBlock Text="Создайте коллекцию кнопкой «+» и добавляйте в неё игры через контекстное меню карточки."
                                        Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="20,2,16,0"
                                        Visibility="{Binding Library.CollectionItems.Count, Converter={StaticResource ZeroToVis}}"/>
-
-                            <TextBlock Text="ФИЛЬТРЫ И КАТЕГОРИИ" Style="{StaticResource SectionLabel}" Margin="18,18,0,6"/>
-                            <Button Style="{StaticResource GhostButton}" HorizontalContentAlignment="Left" Margin="8,0" Click="OnFiltersClick">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Right" Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="6,0" Margin="8,0,0,0"
-                                            Visibility="{Binding Library.ActiveFilterCount, Converter={StaticResource ZeroToVis}, ConverterParameter=inv}">
-                                        <TextBlock Text="{Binding Library.ActiveFilterCount}" FontSize="11" Foreground="White"/>
-                                    </Border>
-                                    <TextBlock Text="&#xE71C;" FontFamily="{StaticResource IconFont}" FontSize="13" Width="22"/>
-                                    <TextBlock Text="Жанры, теги, разработчики…" Margin="6,0,0,0"/>
-                                </DockPanel>
-                            </Button>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
-            <!-- Контент -->
-            <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" Focusable="False" x:Name="PageHost"/>
+            <!-- Контент в скруглённой рамке -->
+            <Border x:Name="ContentFrame" Grid.Column="1" Margin="0,0,8,0"
+                    Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12">
+                <Grid x:Name="ContentClipHost" SizeChanged="OnContentHostSizeChanged">
+                    <ContentControl Content="{Binding CurrentPage}" Focusable="False" x:Name="PageHost"/>
 
-            <!-- Уведомления -->
-            <ItemsControl Grid.Column="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Width="360">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type svc:ToastItem}">
-                        <Border Background="{DynamicResource Panel2Brush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Margin="0,8,0,0" Padding="14,11">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.35"/>
-                            </Border.Effect>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{Binding Accent}" Margin="0,1,12,0" VerticalAlignment="Top"/>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource SubTextBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
-                                               Visibility="{Binding Message, Converter={StaticResource StrToVis}}"/>
-                                    <Button Content="{Binding ActionText}" Command="{Binding InvokeCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
-                                            Padding="10,4" Margin="0,8,0,0" Visibility="{Binding HasAction, Converter={StaticResource BoolToVis}}"/>
-                                </StackPanel>
-                                <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="24" Height="22" FontSize="9" Content="&#xE8BB;" Command="{Binding CloseCommand}" VerticalAlignment="Top"/>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                    <!-- Уведомления -->
+                    <ItemsControl ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Width="360">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type svc:ToastItem}">
+                                <Border Background="{DynamicResource Panel2Brush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Margin="0,8,0,0" Padding="14,11">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.35"/>
+                                    </Border.Effect>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{Binding Accent}" Margin="0,1,12,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource UiEmphasisWeight}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Message}" Foreground="{DynamicResource SubTextBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Visibility="{Binding Message, Converter={StaticResource StrToVis}}"/>
+                                            <Button Content="{Binding ActionText}" Command="{Binding InvokeCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
+                                                    Padding="10,4" Margin="0,8,0,0" Visibility="{Binding HasAction, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="24" Height="22" FontSize="9" Content="&#xE8BB;" Command="{Binding CloseCommand}" VerticalAlignment="Top"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- ===================== Строка состояния ===================== -->
         <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" Height="28">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="248"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Grid.Column="1" Height="1" VerticalAlignment="Top"
-                        Background="{DynamicResource LineBrush}" Margin="-1,0,0,0" IsHitTestVisible="False"/>
-                <DockPanel Grid.ColumnSpan="2" Margin="16,0">
+            <DockPanel Margin="16,0">
                     <TextBlock DockPanel.Dock="Right" x:Name="StatusRight" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding VndbSyncStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,18,0"
                                Cursor="Hand" MouseLeftButtonUp="OnVndbStatusClick" ToolTip="Синхронизация с аккаунтом VNDB — щёлкните для подробностей"
@@ -325,7 +352,6 @@
                                    Visibility="{Binding MetaQueue.IsOffline, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                 </DockPanel>
-            </Grid>
         </Border>
     </Grid>
 </Window>

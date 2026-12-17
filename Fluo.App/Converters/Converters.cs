@@ -76,3 +76,10 @@ public sealed class ZeroToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>true → 1*, false → Auto (для сворачиваемых секций фильтров с равным распределением высоты).</summary>
+public sealed class BoolToStarAutoConverter : IValueConverter
+{
+    public object Convert(object? value, Type t, object p, CultureInfo c) =>
+        value is true ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}

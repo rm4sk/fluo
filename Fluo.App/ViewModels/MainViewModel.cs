@@ -19,6 +19,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string? _scanStatus;
     [ObservableProperty] private string _activeTab = "library";
     [ObservableProperty] private string? _vndbSyncStatus;
+    [ObservableProperty] private bool _compactTopNav;
 
     private readonly Stack<object> _back = new();
     public bool CanGoBack => _back.Count > 0;
@@ -27,6 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Library = new LibraryViewModel();
         _currentPage = Library;
+        _compactTopNav = AppServices.Settings.Current.CompactTopNav;
         Library.OpenRequested += item => OpenGame(item.Game);
         GameActions.OpenPageRequested += g => OpenGame(g);
         GameActions.OpenTabRequested += (g, tab) => OpenGame(g, tab);

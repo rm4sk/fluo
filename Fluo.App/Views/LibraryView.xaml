@@ -16,6 +16,74 @@
             </Setter>
         </Style>
 
+        <!-- Стили панели фильтров: единое окно или 3 отдельные карточки (бета) -->
+        <Style x:Key="FilterOuterPanel" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SplitFilterPanels}" Value="True">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="BorderBrush" Value="Transparent"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="CornerRadius" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FilterSubCard" TargetType="Border">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SplitFilterPanels}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+                    <Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="CornerRadius" Value="12"/>
+                    <Setter Property="Padding" Value="16,12"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FilterSectionHeaderBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Padding" Value="4,3,8,3"/>
+            <Setter Property="Margin" Value="-4,0,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FilterSearchBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="26,0,24,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
         <!-- Карточка игры (сетка) -->
         <DataTemplate x:Key="CardTemplate" DataType="{x:Type vm:GameItem}">
             <Grid x:Name="Card" Width="{Binding DataContext.CoverWidth, ElementName=Root}" Margin="0,0,18,24" Cursor="Hand" Background="Transparent"
@@ -34,7 +102,7 @@
                         <!-- Заглушка -->
                         <Border CornerRadius="9" Background="{DynamicResource PlaceholderGradient}">
                             <StackPanel VerticalAlignment="Center" Margin="10">
-                                <TextBlock Text="{Binding Initials}" FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold"
+                                <TextBlock Text="{Binding Initials}" FontFamily="{DynamicResource DisplayFont}" FontSize="34" FontWeight="{DynamicResource H2Weight}"
                                            Foreground="{DynamicResource TextBrush}" Opacity="0.55" HorizontalAlignment="Center"/>
                                 <TextBlock Text="{Binding Title}" Foreground="{DynamicResource SubTextBrush}" TextAlignment="Center" TextWrapping="Wrap"
                                            FontSize="12" Margin="0,6,0,0" MaxHeight="48" TextTrimming="CharacterEllipsis"/>
@@ -147,7 +215,8 @@
                             </Border>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="2,9,2,0" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="38" LineHeight="18"/>
+                    <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="2,9,2,0" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"
+                               MaxHeight="{DynamicResource CardTitleMaxHeight}" LineHeight="{DynamicResource CardTitleLineHeight}"/>
                     <DockPanel Margin="2,2,2,0">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding PlaytimeText}" FontSize="11.5" Foreground="{DynamicResource Accent2Brush}"/>
                         <TextBlock Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
@@ -209,7 +278,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE735;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource StarBrush}" Margin="0,0,6,0"
                                        VerticalAlignment="Center" Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}"/>
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource UiEmphasisWeight}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="  ▶ запущена" Foreground="{DynamicResource Accent2Brush}" FontSize="11.5" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"/>
                             <TextBlock Text="  ⚠ папка не найдена" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
@@ -286,105 +355,217 @@
         </DockPanel>
 
         <!-- Панель фильтров -->
-        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="32,0,32,14" Visibility="{Binding FiltersOpen, Converter={StaticResource BoolToVis}}" Padding="18,14">
+        <Border Grid.Row="1" Style="{StaticResource FilterOuterPanel}" Margin="32,0,32,14" Visibility="{Binding FiltersOpen, Converter={StaticResource BoolToVis}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="24"/>
-                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="320"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="Жанры" Style="{StaticResource H3}" Margin="0,0,0,8"/>
-                    <ItemsControl ItemsSource="{Binding GenreChips}" MaxHeight="110">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:FilterChip}">
-                                <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsChecked}" Content="{Binding Label}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Жанры появятся после привязки игр к VNDB." Style="{StaticResource Caption}"
-                               Visibility="{Binding GenreChips.Count, Converter={StaticResource ZeroToVis}}"/>
-                    <DockPanel Margin="0,12,0,8">
-                        <TextBox DockPanel.Dock="Right" Width="200" Text="{Binding TagSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Поиск тега" Padding="8,4"/>
-                        <TextBlock Text="Теги VNDB" Style="{StaticResource H3}" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding VisibleTags}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:FilterChip}">
-                                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsChecked}" Content="{Binding Label}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="Разработчик" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Click="OnClearDeveloper" ToolTip="Сбросить"/>
-                        <ComboBox ItemsSource="{Binding Developers}" SelectedItem="{Binding DeveloperFilter}" MaxDropDownHeight="300"/>
-                    </DockPanel>
-                    <TextBlock Text="Переводчик" Style="{StaticResource FieldLabel}" Margin="0,8,0,5"/>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Click="OnClearTranslator" ToolTip="Сбросить"/>
-                        <ComboBox ItemsSource="{Binding Translators}" SelectedItem="{Binding TranslatorFilter}" MaxDropDownHeight="300"
-                                  ToolTip="Из выбранных релизов VNDB и указанные вручную на странице игры"/>
-                    </DockPanel>
-                    <Grid Margin="0,6,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="Год выпуска: с" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Text="{Binding YearFrom, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="по" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Text="{Binding YearTo, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="Время игры: от, ч" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Text="{Binding MinHours, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="до, ч" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Text="{Binding MaxHours, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Grid>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding MinVndbRating, StringFormat={}от {0:0.0}}" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Text="Рейтинг VNDB" Style="{StaticResource FieldLabel}"/>
-                    </DockPanel>
-                    <Slider Minimum="0" Maximum="10" SmallChange="0.5" LargeChange="1" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding MinVndbRating}"/>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding MinUserRating, StringFormat={}от {0:0}}" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Text="Моя оценка" Style="{StaticResource FieldLabel}"/>
-                    </DockPanel>
-                    <Slider Minimum="0" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MinUserRating}"/>
-                    <DockPanel Margin="0,12,0,0">
-                        <Button DockPanel.Dock="Right" Content="Сбросить всё" Command="{Binding ResetFiltersCommand}"/>
-                        <CheckBox Content="Только избранное" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center"/>
-                    </DockPanel>
-                </StackPanel>
+
+                <!-- Левая часть: «Жанры» и «Теги VNDB» делят высоту поровну и точно соответствуют высоте правой части -->
+                <Grid Grid.Column="0" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=RightFilterCard}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="{Binding GenresExpanded, Converter={StaticResource BoolToStarAuto}}"/>
+                        <RowDefinition Height="12"/>
+                        <RowDefinition Height="{Binding TagsExpanded, Converter={StaticResource BoolToStarAuto}}"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Зона 1: Жанры -->
+                    <Border Grid.Row="0" Style="{StaticResource FilterSubCard}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource FilterSectionHeaderBtn}" Command="{Binding ToggleGenresExpandedCommand}" ToolTip="Скрыть или раскрыть жанры">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="0,1,7,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding GenresExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="Жанры" Style="{StaticResource H3}" VerticalAlignment="Center"/>
+                                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center"
+                                                Visibility="{Binding SelectedGenreCount, Converter={StaticResource ZeroToVis}, ConverterParameter=inv}">
+                                            <TextBlock Text="{Binding SelectedGenreCount}" FontSize="11" Foreground="{DynamicResource OnAccentBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding GenreChips.Count, StringFormat={}({0})}" Style="{StaticResource Caption}" Margin="6,1,0,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding GenresExpanded, Converter={StaticResource InvBoolToVis}}"/>
+                                    </StackPanel>
+                                </Button>
+                                <Grid Width="195" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBox Style="{StaticResource FilterSearchBox}" Text="{Binding GenreSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Поиск по жанрам"/>
+                                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="11.5" HorizontalAlignment="Left" Margin="9,0,0,0" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"/>
+                                    <TextBlock Text="Поиск жанра…" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="27,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Visibility="{Binding GenreSearch, Converter={StaticResource StrToVis}, ConverterParameter=inv}"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" Margin="0,0,3,0"
+                                            Click="OnClearGenreSearch" Visibility="{Binding GenreSearch, Converter={StaticResource StrToVis}}" ToolTip="Очистить поиск"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <Grid Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding GenresExpanded, Converter={StaticResource BoolToVis}}">
+                                <ScrollViewer x:Name="GenreScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              PanningMode="VerticalOnly" PreviewMouseWheel="OnFilterScrollWheel">
+                                    <StackPanel>
+                                        <ItemsControl ItemsSource="{Binding VisibleGenres}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:FilterChip}">
+                                                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsChecked}" Content="{Binding Label}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="Жанры появятся после привязки игр к VNDB." Style="{StaticResource Caption}"
+                                                   Visibility="{Binding GenreChips.Count, Converter={StaticResource ZeroToVis}}"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Разделитель в режиме единой панели -->
+                    <Border Grid.Row="1" Height="1" VerticalAlignment="Center" Background="{DynamicResource LineBrush}"
+                            Visibility="{Binding SplitFilterPanels, Converter={StaticResource InvBoolToVis}}"/>
+
+                    <!-- Зона 2: Теги VNDB -->
+                    <Border Grid.Row="2" Style="{StaticResource FilterSubCard}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource FilterSectionHeaderBtn}" Command="{Binding ToggleTagsExpandedCommand}" ToolTip="Скрыть или раскрыть теги VNDB">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" Margin="0,1,7,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xE70D;"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TagsExpanded}" Value="False">
+                                                            <Setter Property="Text" Value="&#xE76C;"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="Теги VNDB" Style="{StaticResource H3}" VerticalAlignment="Center"/>
+                                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="6,0" Margin="7,0,0,0" VerticalAlignment="Center"
+                                                Visibility="{Binding SelectedTagCount, Converter={StaticResource ZeroToVis}, ConverterParameter=inv}">
+                                            <TextBlock Text="{Binding SelectedTagCount}" FontSize="11" Foreground="{DynamicResource OnAccentBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding TagChips.Count, StringFormat={}({0})}" Style="{StaticResource Caption}" Margin="6,1,0,0" VerticalAlignment="Center"
+                                                   Visibility="{Binding TagsExpanded, Converter={StaticResource InvBoolToVis}}"/>
+                                    </StackPanel>
+                                </Button>
+                                <Grid Width="195" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBox Style="{StaticResource FilterSearchBox}" Text="{Binding TagSearch, UpdateSourceTrigger=PropertyChanged}" ToolTip="Поиск по тегам VNDB"/>
+                                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="11.5" HorizontalAlignment="Left" Margin="9,0,0,0" Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"/>
+                                    <TextBlock Text="Поиск тега…" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="27,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Visibility="{Binding TagSearch, Converter={StaticResource StrToVis}, ConverterParameter=inv}"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" Margin="0,0,3,0"
+                                            Click="OnClearTagSearch" Visibility="{Binding TagSearch, Converter={StaticResource StrToVis}}" ToolTip="Очистить поиск"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <Grid Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding TagsExpanded, Converter={StaticResource BoolToVis}}">
+                                <ScrollViewer x:Name="TagScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              PanningMode="VerticalOnly" PreviewMouseWheel="OnFilterScrollWheel">
+                                    <StackPanel>
+                                        <ItemsControl ItemsSource="{Binding VisibleTags}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:FilterChip}">
+                                                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsChecked}" Content="{Binding Label}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="Теги VNDB появятся после привязки игр к VNDB." Style="{StaticResource Caption}"
+                                                   Visibility="{Binding TagChips.Count, Converter={StaticResource ZeroToVis}}"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Зона 3: Параметры фильтрации -->
+                <Border x:Name="RightFilterCard" Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource FilterSubCard}">
+                    <StackPanel>
+                        <TextBlock Text="Разработчик" Style="{StaticResource FieldLabel}" Margin="0,0,0,5"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Click="OnClearDeveloper" ToolTip="Сбросить"/>
+                            <ComboBox ItemsSource="{Binding Developers}" SelectedItem="{Binding DeveloperFilter}" MaxDropDownHeight="300"/>
+                        </DockPanel>
+                        <TextBlock Text="Переводчик" Style="{StaticResource FieldLabel}" Margin="0,8,0,5"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="10" Click="OnClearTranslator" ToolTip="Сбросить"/>
+                            <ComboBox ItemsSource="{Binding Translators}" SelectedItem="{Binding TranslatorFilter}" MaxDropDownHeight="300"
+                                      ToolTip="Из выбранных релизов VNDB и указанные вручную на странице игры"/>
+                        </DockPanel>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Год выпуска: с" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding YearFrom, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="по" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding YearTo, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Время игры: от, ч" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding MinHours, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="до, ч" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding MaxHours, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                        </Grid>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MinVndbRating, StringFormat={}от {0:0.0}}" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="Рейтинг VNDB" Style="{StaticResource FieldLabel}"/>
+                        </DockPanel>
+                        <Slider Minimum="0" Maximum="10" SmallChange="0.5" LargeChange="1" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding MinVndbRating}"/>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding MinUserRating, StringFormat={}от {0:0}}" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="Моя оценка" Style="{StaticResource FieldLabel}"/>
+                        </DockPanel>
+                        <Slider Minimum="0" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MinUserRating}"/>
+                        <DockPanel Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Right" Content="Сбросить всё" Command="{Binding ResetFiltersCommand}"/>
+                            <CheckBox Content="Только избранное" IsChecked="{Binding FavoritesOnly}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 

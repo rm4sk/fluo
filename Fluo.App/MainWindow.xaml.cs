@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Fluo.App.Services;
 using Fluo.App.ViewModels;
 
@@ -173,10 +174,10 @@ public partial class MainWindow : Window
             ViewModel.Library.DeleteCollectionCommand.Execute(item);
     }
 
-    private void OnFiltersClick(object sender, RoutedEventArgs e)
+    private void OnContentHostSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ViewModel.CurrentPage != ViewModel.Library) ViewModel.GoHome();
-        ViewModel.Library.FiltersOpen = !ViewModel.Library.FiltersOpen;
+        if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+            ContentClipHost.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 11, 11);
     }
 
     private void OnRunningTitleClick(object sender, MouseButtonEventArgs e)

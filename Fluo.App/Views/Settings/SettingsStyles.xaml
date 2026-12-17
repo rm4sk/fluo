@@ -43,18 +43,18 @@
     <!-- Подзаголовок внутри карточки -->
     <Style x:Key="CardLabel" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
         <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="Margin" Value="0,16,0,6"/>
     </Style>
     <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="LineHeight" Value="17"/>
+        <Setter Property="LineHeight" Value="{DynamicResource HintLineHeight}"/>
     </Style>
     <Style x:Key="ValueText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="MinWidth" Value="48"/>
         <Setter Property="TextAlignment" Value="Right"/>
@@ -106,7 +106,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                                <TextBlock Text="{TemplateBinding Title}" Foreground="{DynamicResource TextBrush}" FontSize="13.5" TextWrapping="Wrap"/>
+                                <TextBlock Text="{TemplateBinding Title}" Foreground="{DynamicResource TextBrush}" FontSize="13.5" FontWeight="{DynamicResource SettingTitleWeight}" TextWrapping="Wrap"/>
                                 <TextBlock Text="{TemplateBinding Description}" Style="{StaticResource Hint}" Margin="0,3,0,0"
                                            Visibility="{Binding Description, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource StrToVis}}"/>
                             </StackPanel>

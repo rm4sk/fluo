@@ -1,29 +1,51 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Semibold, Segoe UI</FontFamily>
 
+    <sys:Double x:Key="BaseFontSize">13.5</sys:Double>
+    <sys:Double x:Key="H1FontSize">30</sys:Double>
+    <sys:Double x:Key="H2FontSize">20</sys:Double>
+    <sys:Double x:Key="H3FontSize">15</sys:Double>
+    <sys:Double x:Key="TopNavFontSize">14.5</sys:Double>
+    <FontWeight x:Key="H1Weight">SemiBold</FontWeight>
+    <FontWeight x:Key="H2Weight">SemiBold</FontWeight>
+    <FontWeight x:Key="H3Weight">SemiBold</FontWeight>
+    <FontWeight x:Key="UiEmphasisWeight">SemiBold</FontWeight>
+    <FontWeight x:Key="SettingTitleWeight">Normal</FontWeight>
+    <FontWeight x:Key="ButtonWeight">Normal</FontWeight>
+    <FontWeight x:Key="AccentButtonWeight">SemiBold</FontWeight>
+    <FontWeight x:Key="PlayButtonWeight">Bold</FontWeight>
+    <sys:Double x:Key="CardTitleLineHeight">18</sys:Double>
+    <sys:Double x:Key="CardTitleMaxHeight">38</sys:Double>
+    <sys:Double x:Key="DescriptionFontSize">14</sys:Double>
+    <sys:Double x:Key="DescriptionLineHeight">23</sys:Double>
+    <sys:Double x:Key="SubLineHeight">20</sys:Double>
+    <sys:Double x:Key="HintLineHeight">17</sys:Double>
+
     <CornerRadius x:Key="Radius">8</CornerRadius>
 
     <!-- ===== Текст ===== -->
     <Style x:Key="H1" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-        <Setter Property="FontSize" Value="30"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}"/>
+        <Setter Property="FontSize" Value="{DynamicResource H1FontSize}"/>
+        <Setter Property="FontWeight" Value="{DynamicResource H1Weight}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="H2" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-        <Setter Property="FontSize" Value="20"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}"/>
+        <Setter Property="FontSize" Value="{DynamicResource H2FontSize}"/>
+        <Setter Property="FontWeight" Value="{DynamicResource H2Weight}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
     </Style>
     <Style x:Key="H3" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="15"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}"/>
+        <Setter Property="FontSize" Value="{DynamicResource H3FontSize}"/>
+        <Setter Property="FontWeight" Value="{DynamicResource H3Weight}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
     </Style>
     <Style x:Key="Caption" TargetType="TextBlock">
@@ -32,13 +54,14 @@
     </Style>
     <Style x:Key="SectionLabel" TargetType="TextBlock">
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
         <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="Margin" Value="14,16,0,6"/>
     </Style>
     <Style x:Key="Sub" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="LineHeight" Value="{DynamicResource SubLineHeight}"/>
     </Style>
     <Style x:Key="Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
@@ -65,6 +88,7 @@
         <Setter Property="Background" Value="{DynamicResource Panel2Brush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontWeight" Value="{DynamicResource ButtonWeight}"/>
         <Setter Property="Padding" Value="14,7"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -98,7 +122,7 @@
         <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="{DynamicResource AccentButtonWeight}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -128,8 +152,9 @@
     <Style x:Key="PlayButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}"/>
         <Setter Property="Foreground" Value="#0B1A17"/>
+        <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}"/>
         <Setter Property="FontSize" Value="17"/>
-        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontWeight" Value="{DynamicResource PlayButtonWeight}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Padding" Value="30,12"/>
         <Setter Property="Template">
@@ -588,8 +613,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <!-- Меню наследует шрифт от элемента, к которому привязано (например, кнопки-иконки «…» со шрифтом иконок),
              из-за чего кириллица отображалась квадратиками. Шрифт задаётся явно. -->
-        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
+        <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="HasDropShadow" Value="True"/>
@@ -630,7 +655,7 @@
                                            Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
                                 <ContentPresenter x:Name="IconHost" ContentSource="Icon" VerticalAlignment="Center" TextBlock.FontFamily="{StaticResource IconFont}"/>
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"
-                                                  TextBlock.FontFamily="{StaticResource UiFont}"/>
+                                                  TextBlock.FontFamily="{DynamicResource UiFont}"/>
                                 <TextBlock x:Name="Arrow" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="12,0,0,0"
                                            Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
@@ -666,7 +691,7 @@
     <Style TargetType="ToolTip">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <!-- Подсказка наследует шрифт кнопки; у кнопок-иконок это шрифт значков без кириллицы (на Windows 10 — «квадраты») -->
-        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>

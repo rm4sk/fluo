@@ -4,7 +4,8 @@
         Title="Fluo" SizeToContent="WidthAndHeight" MinWidth="380" MaxWidth="980"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
         Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="{StaticResource UiFont}" FontSize="13.5" UseLayoutRounding="True">
+        FontFamily="{DynamicResource UiFont}" FontSize="{DynamicResource BaseFontSize}" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0"/>
     </WindowChrome.WindowChrome>

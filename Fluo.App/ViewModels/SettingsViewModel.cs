@@ -171,6 +171,48 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ======================= Внешний вид =======================
     // Темы и акцентные цвета — SettingsViewModel.Themes.cs
 
+    public IReadOnlyList<Opt<string>> AppFonts { get; } = new[]
+    {
+        new Opt<string>("System", "Системный (Segoe UI)"),
+        new Opt<string>("GoogleSans", "Google Sans (бета)"),
+    };
+
+    public string AppFont
+    {
+        get => string.Equals(S.AppFont, "GoogleSans", StringComparison.OrdinalIgnoreCase) ? "GoogleSans" : "System";
+        set
+        {
+            var v = string.Equals(value, "GoogleSans", StringComparison.OrdinalIgnoreCase) ? "GoogleSans" : "System";
+            if (Set(AppFont, v, s => s.AppFont = v)) ThemeManager.ApplyFont(v);
+        }
+    }
+
+    public IReadOnlyList<Opt<bool>> TopNavStyles { get; } = new[]
+    {
+        new Opt<bool>(false, "Слова («Библиотека» и «Статистика»)"),
+        new Opt<bool>(true, "Компактные кнопки-иконки"),
+    };
+
+    public bool CompactTopNav
+    {
+        get => S.CompactTopNav;
+        set
+        {
+            if (Set(S.CompactTopNav, value, s => s.CompactTopNav = value) && Main is { } m)
+                m.CompactTopNav = value;
+        }
+    }
+
+    public bool SplitFilterPanels
+    {
+        get => S.SplitFilterPanels;
+        set
+        {
+            if (Set(S.SplitFilterPanels, value, s => s.SplitFilterPanels = value) && Main is { } m)
+                m.Library.SplitFilterPanels = value;
+        }
+    }
+
     public double CoverWidth
     {
         get => Main?.Library.CoverWidth ?? S.CoverWidth;

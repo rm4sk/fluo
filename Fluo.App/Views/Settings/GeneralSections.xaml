@@ -196,6 +196,15 @@
                                    Text="Свои акценты применяются поверх любой темы и сохраняются при её смене."/>
                     </DockPanel>
 
+                    <c:SettingRow Title="Шрифт интерфейса (бета)" Description="Меняет системный шрифт во всей программе и подстраивает начертания заголовков, кнопок и описаний.">
+                        <ComboBox Width="260" ItemsSource="{Binding AppFonts}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding AppFont}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Кнопки «Библиотека» и «Статистика»" Description="Отображение разделов в верхней панели: словами (как по умолчанию) или компактными иконками, как «Настройки» и «Добавить».">
+                        <ComboBox Width="280" ItemsSource="{Binding TopNavStyles}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CompactTopNav}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Раздельные окна в панели фильтров (бета)" Description="Отображать «Жанры», «Теги VNDB» и параметры фильтрации как три отдельные карточки вместо одной общей панели.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding SplitFilterPanels}"/>
+                    </c:SettingRow>
                     <c:SettingRow Title="Размер обложек" Description="Ширина карточки игры в сетке библиотеки. Тот же ползунок есть на панели библиотеки.">
                         <StackPanel Orientation="Horizontal">
                             <Slider Width="200" Minimum="120" Maximum="300" SmallChange="5" LargeChange="20" Value="{Binding CoverWidth}" VerticalAlignment="Center"/>

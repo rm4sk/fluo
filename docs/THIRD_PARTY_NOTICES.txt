@@ -34,7 +34,10 @@ Fluo — Visual Novel Library
    (https://api.vndb.org/kana). Данные VNDB распространяются на условиях Open Database License (ODbL) /
    условий использования VNDB; Fluo только кэширует их локально для личного использования.
 
-9. Иконка приложения (Assets\fluo.ico, fluo.png) — арт персонажа из визуальной новеллы «Manosaba»
+9. Шрифт Google Sans — SIL Open Font License 1.1 (OFL-1.1)
+   https://fonts.google.com/specimen/Google+Sans
+
+10. Иконка приложения (Assets\fluo.ico, fluo.png) — арт персонажа из визуальной новеллы «Manosaba»
    (Mahou Shoujo no Majo Saiban). Права на изображение принадлежат его правообладателю; иконка
    НЕ распространяется по лицензии MIT, используется как фан-арт без коммерческой цели и будет
    заменена по первому запросу правообладателя.

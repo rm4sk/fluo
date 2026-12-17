@@ -18,6 +18,7 @@
             <conv:ZeroToVisibilityConverter x:Key="ZeroToVis"/>
             <conv:EqualsToVisibilityConverter x:Key="EqToVis"/>
             <conv:EqualsToBoolConverter x:Key="EqToBool"/>
+            <conv:BoolToStarAutoConverter x:Key="BoolToStarAuto"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
