@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        Motion.Initialize();
         InitializeComponent();
         ViewModel = new MainViewModel();
         DataContext = ViewModel;
@@ -78,6 +79,35 @@ public partial class MainWindow : Window
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.CurrentPage))
+        {
+            var page = ViewModel.CurrentPage;
+            if (page is LibraryViewModel)
+            {
+                PageHost.Visibility = Visibility.Collapsed;
+                PageHost.Content = null;
+                SettingsHost.Visibility = Visibility.Collapsed;
+                LibraryHost.Visibility = Visibility.Visible;
+                Motion.Enter(LibraryHost);
+            }
+            else if (page is SettingsViewModel settings)
+            {
+                LibraryHost.Visibility = Visibility.Collapsed;
+                PageHost.Visibility = Visibility.Collapsed;
+                PageHost.Content = null;
+                if (SettingsHost.Content == null) SettingsHost.Content = settings;
+                SettingsHost.Visibility = Visibility.Visible;
+                Motion.Enter(SettingsHost);
+            }
+            else
+            {
+                LibraryHost.Visibility = Visibility.Collapsed;
+                SettingsHost.Visibility = Visibility.Collapsed;
+                PageHost.Content = page;
+                PageHost.Visibility = Visibility.Visible;
+                Motion.Enter(PageHost);
+            }
+        }
         if (e.PropertyName == nameof(MainViewModel.ActiveTab))
         {
             NavLib.IsChecked = ViewModel.ActiveTab == "library";

@@ -69,6 +69,13 @@ public partial class LibraryView : UserControl
 
     private void OnVmChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (IsLoaded && Vm is { } library)
+        {
+            if (e.PropertyName is nameof(LibraryViewModel.SelectedCategory) or nameof(LibraryViewModel.IsGrid))
+                Motion.Enter(library.IsGrid ? GridList : RowList, compact: true);
+            if (e.PropertyName == nameof(LibraryViewModel.FiltersOpen) && library.FiltersOpen)
+                Motion.Enter(FiltersPanel, compact: true);
+        }
         if (e.PropertyName is nameof(LibraryViewModel.Filtered) or nameof(LibraryViewModel.IsEmptyLibrary)) UpdateNothingFound();
         if (e.PropertyName is nameof(LibraryViewModel.Rows) or nameof(LibraryViewModel.Filtered) && IsLoaded && Vm != null)
         {

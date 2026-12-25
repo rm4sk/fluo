@@ -92,6 +92,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     /// <summary>Раздел, к которому нужно прокрутить при открытии (например, со страницы статистики).</summary>
     public static string? PendingSection { get; set; }
+    internal event Action? PendingScrollRequested;
+    internal void RequestPendingScroll() => PendingScrollRequested?.Invoke();
 
     private static AppSettings S => AppServices.Settings.Current;
     private static MainViewModel? Main => (Application.Current?.MainWindow as MainWindow)?.ViewModel;
@@ -116,10 +118,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public SettingsViewModel()
     {
-        LoadPaths();
-        LoadProfiles();
-        ResetHotkeyEditor(S.Hotkeys.Clone());
-        UpdatePrefixPreview();
         AppServices.Runtime.AlgorithmOptions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(UnavailableAlgorithmsCount));
     }
 
@@ -169,7 +167,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     private static void ReloadLibraryView() => Main?.Library.Reload();
 
     // ======================= Внешний вид =======================
-    // Темы и акцентные цвета — SettingsViewModel.Themes.cs
+    // Выбор темы — SettingsViewModel.Themes.cs
+
+    public bool AnimationsEnabled
+    {
+        get => S.AnimationsEnabled ?? SystemParameters.ClientAreaAnimation;
+        set
+        {
+            if (!Set(AnimationsEnabled, value, s => s.AnimationsEnabled = value)) return;
+            Motion.Refresh();
+            SaveNow();
+        }
+    }
+
+    internal void RefreshMotionPreference() => OnPropertyChanged(nameof(AnimationsEnabled));
 
     public IReadOnlyList<Opt<string>> AppFonts { get; } = new[]
     {
@@ -480,15 +491,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool SetPlayingStatusOnFirstLaunch { get => S.SetPlayingStatusOnFirstLaunch; set => Set(S.SetPlayingStatusOnFirstLaunch, value, s => s.SetPlayingStatusOnFirstLaunch = value); }
     public bool ConfirmForceKill { get => S.ConfirmForceKill; set => Set(S.ConfirmForceKill, value, s => s.ConfirmForceKill = value); }
 
-    // Эмуляция локали (японская / русская): программы эмуляции
+    // Эмуляция локали (японская / русская): программы эмуляции (проверяются в фоне, чтобы не блокировать открытие настроек)
     private static string ToolStatus(Fluo.Core.Launch.LocaleTool? t, string? configured, string exe = "") =>
         t != null ? $"{t.ExePath} ({t.Source})"
         : string.IsNullOrWhiteSpace(configured) ? $"Не найден — если программа установлена, укажите {exe} вручную"
         : $"Не найден по указанному пути: {configured}";
-    public string LocaleEmulatorStatus => ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleEmulator(S.LocaleEmulatorPath), S.LocaleEmulatorPath, "LEProc.exe");
-    public string LocaleRemulatorStatus => ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleRemulator(S.LocaleRemulatorPath), S.LocaleRemulatorPath, "LRProc.exe");
-    public string NtleasStatus => string.IsNullOrWhiteSpace(S.NtleasPath) ? "Не указан (Ntleas не устанавливается в систему — укажите ntleas.exe или папку с x86 / x64)"
-        : ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindNtleas(S.NtleasPath, false) ?? Fluo.Core.Launch.LocaleEmulation.FindNtleas(S.NtleasPath, true), S.NtleasPath);
+
+    private string _localeEmulatorStatus = "Проверка…";
+    private string _localeRemulatorStatus = "Проверка…";
+    private string _ntleasStatus = "Проверка…";
+    private int _localeCheckVersion;
+
+    public string LocaleEmulatorStatus => _localeEmulatorStatus;
+    public string LocaleRemulatorStatus => _localeRemulatorStatus;
+    public string NtleasStatus => _ntleasStatus;
     public bool HasLocaleEmulatorPath => !string.IsNullOrWhiteSpace(S.LocaleEmulatorPath);
     public bool HasLocaleRemulatorPath => !string.IsNullOrWhiteSpace(S.LocaleRemulatorPath);
     public bool HasNtleasPath => !string.IsNullOrWhiteSpace(S.NtleasPath);
@@ -507,9 +523,29 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void RefreshLocaleTools()
     {
-        foreach (var n in new[] { nameof(LocaleEmulatorStatus), nameof(LocaleRemulatorStatus), nameof(NtleasStatus),
-                                  nameof(HasLocaleEmulatorPath), nameof(HasLocaleRemulatorPath), nameof(HasNtleasPath) })
-            OnPropertyChanged(n);
+        OnPropertyChanged(nameof(HasLocaleEmulatorPath));
+        OnPropertyChanged(nameof(HasLocaleRemulatorPath));
+        OnPropertyChanged(nameof(HasNtleasPath));
+        int ver = ++_localeCheckVersion;
+        string? lePath = S.LocaleEmulatorPath, lrPath = S.LocaleRemulatorPath, ntPath = S.NtleasPath;
+        _ = Task.Run(() =>
+        {
+            var le = ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleEmulator(lePath), lePath, "LEProc.exe");
+            var lr = ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindLocaleRemulator(lrPath), lrPath, "LRProc.exe");
+            var nt = string.IsNullOrWhiteSpace(ntPath)
+                ? "Не указан (Ntleas не устанавливается в систему — укажите ntleas.exe или папку с x86 / x64)"
+                : ToolStatus(Fluo.Core.Launch.LocaleEmulation.FindNtleas(ntPath, false) ?? Fluo.Core.Launch.LocaleEmulation.FindNtleas(ntPath, true), ntPath);
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                if (ver != _localeCheckVersion) return;
+                _localeEmulatorStatus = le;
+                _localeRemulatorStatus = lr;
+                _ntleasStatus = nt;
+                OnPropertyChanged(nameof(LocaleEmulatorStatus));
+                OnPropertyChanged(nameof(LocaleRemulatorStatus));
+                OnPropertyChanged(nameof(NtleasStatus));
+            });
+        });
     }
 
     private void SetToolPath(Action<AppSettings> apply)
@@ -1261,6 +1297,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         HookSync();
         LoadPaths();
         UpdatePrefixPreview();
+        RefreshLocaleTools();
         OnPropertyChanged(nameof(LastAutoBackupText));
         OnPropertyChanged(nameof(LinkedGamesCount));
         OnPropertyChanged(nameof(CoverWidth));

@@ -33,7 +33,7 @@
             <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
             <Setter Property="Margin" Value="0,0,22,0"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
             <Setter Property="Template">
@@ -50,6 +50,7 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 <Setter TargetName="Line" Property="Opacity" Value="1"/>
+                                <Setter TargetName="Line" Property="svc:Motion.Selected" Value="True"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -74,11 +75,12 @@
                                         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                     </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="svc:Motion.Scale" Value=".95"/>
                                         <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
                                     </Trigger>
                                     <Trigger Property="IsChecked" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -126,13 +128,13 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ActiveTab}" Value="settings">
                     <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" Background="{DynamicResource SidebarBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="52"/>
             <RowDefinition Height="*"/>
@@ -140,7 +142,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===================== Верхняя панель ===================== -->
-        <Border Background="{DynamicResource SidebarBrush}">
+        <Border Background="Transparent">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="248"/>
@@ -171,9 +173,9 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <RadioButton Style="{StaticResource TopNav}" Content="БИБЛИОТЕКА" Tag="&#xE8F1;" ToolTip="Библиотека"
+                    <RadioButton Style="{StaticResource TopNav}" Content="Библиотека" Tag="&#xE8F1;" ToolTip="Библиотека"
                                  ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Click="OnNavLibrary" x:Name="NavLib"/>
-                    <RadioButton Style="{StaticResource TopNav}" Content="СТАТИСТИКА" Tag="&#xE9D2;" ToolTip="Статистика"
+                    <RadioButton Style="{StaticResource TopNav}" Content="Статистика" Tag="&#xE9D2;" ToolTip="Статистика"
                                  ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Command="{Binding ShowStatsCommand}" x:Name="NavStats"/>
                 </StackPanel>
 
@@ -214,7 +216,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Боковая панель -->
-            <Border Background="{DynamicResource SidebarBrush}">
+            <Border Background="Transparent">
                 <DockPanel>
                     <!-- Запущенные игры -->
                     <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Runtime.Running}" Margin="10,0,10,10">
@@ -224,7 +226,7 @@
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent2Brush}" VerticalAlignment="Center"/>
-                                            <TextBlock Text="ЗАПУЩЕНА" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource Accent2Brush}" Margin="7,0,0,0"/>
+                                            <TextBlock Text="Запущена" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource Accent2Brush}" Margin="7,0,0,0"/>
                                             <TextBlock Text="{Binding ElapsedText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="8,0,0,0"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding Game.DisplayTitle}" FontWeight="SemiBold" Margin="0,5,0,6" TextTrimming="CharacterEllipsis" Cursor="Hand"
@@ -246,7 +248,7 @@
                             <DockPanel Margin="18,6,10,6">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="24" FontSize="11" Content="&#xE712;"
                                         Click="OnCategoriesMenu" ToolTip="Показать или скрыть категории"/>
-                                <TextBlock Text="КАТЕГОРИИ" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Категории" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding Library.Categories}">
                                 <ItemsControl.ItemTemplate>
@@ -268,7 +270,7 @@
                             <DockPanel Margin="18,18,10,6">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="26" Height="24" FontSize="11" Content="&#xE710;"
                                         Command="{Binding Library.NewCollectionCommand}" ToolTip="Новая коллекция"/>
-                                <TextBlock Text="КОЛЛЕКЦИИ" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Коллекции" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
                             </DockPanel>
                             <ItemsControl ItemsSource="{Binding Library.CollectionItems}">
                                 <ItemsControl.ItemTemplate>
@@ -302,7 +304,9 @@
             <Border x:Name="ContentFrame" Grid.Column="1" Margin="0,0,8,0"
                     Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid x:Name="ContentClipHost" SizeChanged="OnContentHostSizeChanged">
-                    <ContentControl Content="{Binding CurrentPage}" Focusable="False" x:Name="PageHost"/>
+                    <views:LibraryView x:Name="LibraryHost" DataContext="{Binding Library}"/>
+                    <ContentControl Focusable="False" x:Name="SettingsHost" Visibility="Collapsed"/>
+                    <ContentControl Focusable="False" x:Name="PageHost" Visibility="Collapsed"/>
 
                     <!-- Уведомления -->
                     <ItemsControl ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Width="360">
@@ -337,7 +341,7 @@
         </Grid>
 
         <!-- ===================== Строка состояния ===================== -->
-        <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" Height="28">
+        <Border Grid.Row="2" Background="Transparent" Height="28">
             <DockPanel Margin="16,0">
                     <TextBlock DockPanel.Dock="Right" x:Name="StatusRight" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding VndbSyncStatus}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,18,0"

@@ -133,7 +133,7 @@
                             <Button Style="{StaticResource PlayButton}" Command="{Binding PlayCommand}" Visibility="{Binding IsRunning, Converter={StaticResource InvBoolToVis}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center"/>
-                                    <TextBlock Text="ИГРАТЬ" Margin="10,0,0,0"/>
+                                    <TextBlock Text="Играть" Margin="10,0,0,0"/>
                                 </StackPanel>
                             </Button>
                             <Border Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" Background="{DynamicResource Panel2Brush}"
@@ -141,7 +141,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="9" Height="9" Fill="{DynamicResource Accent2Brush}" Margin="8,0,8,0" VerticalAlignment="Center"/>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="ЗАПУЩЕНА" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource Accent2Brush}"/>
+                                        <TextBlock Text="Запущена" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource Accent2Brush}"/>
                                         <TextBlock Text="{Binding RunState.ElapsedText}" FontSize="11.5" Foreground="{DynamicResource SubTextBrush}"/>
                                     </StackPanel>
                                     <Button Content="Перейти к игре" Command="{Binding RestoreGameCommand}" Margin="0,0,6,0"/>

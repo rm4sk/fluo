@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Fluo.App.Services;
 using Fluo.App.ViewModels;
 
 namespace Fluo.App.Views;
@@ -16,29 +17,62 @@ public partial class SettingsView : UserControl
     private readonly Dictionary<string, FrameworkElement> _sections = new();
     private bool _navigating;
 
+    private bool _active;
+
     public SettingsView()
     {
         InitializeComponent();
-        Loaded += OnLoaded;
-        Unloaded += (_, _) => { SettingsViewModel.FlushSave(); Vm?.OnHidden(); };
+        Loaded += (_, _) => Activate();
+        Unloaded += (_, _) => Deactivate();
+        IsVisibleChanged += (_, e) =>
+        {
+            if (!IsLoaded) return;
+            if (e.NewValue is true) Activate(); else Deactivate();
+        };
     }
 
     private SettingsViewModel? Vm => DataContext as SettingsViewModel;
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnMotionPreferenceChanged() => Vm?.RefreshMotionPreference();
+    private void OnPendingScrollRequested()
     {
-        Vm?.OnShown();
-        _sections.Clear();
-        Collect(Body);
+        var pending = SettingsViewModel.PendingSection;
+        SettingsViewModel.PendingSection = null;
+        if (pending != null) ScrollTo(pending, animate: true);
+    }
+
+    private void Activate()
+    {
+        if (_active) return;
+        _active = true;
+        Motion.Disabled += StopAnimation;
+        Motion.SystemPreferenceChanged += OnMotionPreferenceChanged;
+        if (Vm is { } vm)
+        {
+            vm.PendingScrollRequested -= OnPendingScrollRequested;
+            vm.PendingScrollRequested += OnPendingScrollRequested;
+            vm.OnShown();
+        }
+        if (_sections.Count == 0) Collect(Body);
         var pending = SettingsViewModel.PendingSection;
         SettingsViewModel.PendingSection = null;
         Dispatcher.BeginInvoke(() =>
         {
             UpdateSpacer();
-            Body.UpdateLayout();
             if (pending != null) ScrollTo(pending, animate: false);
             else UpdateActive();
         }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void Deactivate()
+    {
+        if (!_active) return;
+        _active = false;
+        Motion.Disabled -= StopAnimation;
+        Motion.SystemPreferenceChanged -= OnMotionPreferenceChanged;
+        if (Vm is { } vm) vm.PendingScrollRequested -= OnPendingScrollRequested;
+        StopAnimation();
+        SettingsViewModel.FlushSave();
+        Vm?.OnHidden();
     }
 
     /// <summary>Отступ в конце страницы, чтобы последний раздел можно было прокрутить к верхнему краю.</summary>
@@ -92,14 +126,14 @@ public partial class SettingsView : UserControl
         if (!_sections.TryGetValue(key, out var el)) return;
         SetActive(key);
         double target = Math.Clamp(OffsetOf(el) - 6, 0, Scroll.ScrollableHeight);
-        if (!animate || Math.Abs(target - Scroll.VerticalOffset) < 2)
+        if (!Motion.Enabled || !animate || Math.Abs(target - Scroll.VerticalOffset) < 2)
         {
             StopAnimation();
             Scroll.ScrollToVerticalOffset(target);
             return;
         }
         _navigating = true;
-        var a = new DoubleAnimation(Scroll.VerticalOffset, target, TimeSpan.FromMilliseconds(320))
+        var a = new DoubleAnimation(Scroll.VerticalOffset, target, TimeSpan.FromMilliseconds(220))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
         };

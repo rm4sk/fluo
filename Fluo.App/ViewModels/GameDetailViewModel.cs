@@ -345,7 +345,6 @@ public sealed partial class GameDetailViewModel : ObservableObject
         _ = LoadBannerAsync();
         LoadScreenshots();
         LoadSessions();
-        RebuildCharacters();
         _ = LoadDiskSizeAsync();
     }
 
@@ -467,7 +466,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
             // Notes изменены не на этой странице (например, принято значение с VNDB) — обновляем поле, если пользователь его не редактирует
             if ((VndbNotesText ?? "").Replace("\r\n", "\n") == (_notesBaseline ?? "")) VndbNotesText = Game.VndbNotes;
             _notesBaseline = Game.VndbNotes;
-            RebuildCharacters();
+            if (_charactersBuilt || Tab == "characters") RebuildCharacters();
             RefreshAll();
         });
     }
@@ -808,14 +807,23 @@ public sealed partial class GameDetailViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(TagGroups));
         OnPropertyChanged(nameof(HasNoTags));
-        RebuildCharacters();
+        if (_charactersBuilt || Tab == "characters") RebuildCharacters();
+        else
+        {
+            OnPropertyChanged(nameof(CharactersCountBadge));
+            OnPropertyChanged(nameof(HiddenSpoilerCharactersCount));
+        }
     }
 
     partial void OnTabChanged(string value)
     {
-        if (value == "characters" && HasVndb && !IsLoadingCharacters &&
-            (Game.Meta?.Characters == null || Game.Meta.CharactersVersion < MetadataService.CurrentCharactersVersion))
-            _ = LoadCharactersAsync(forceRefresh: false);
+        if (value == "characters")
+        {
+            if (!_charactersBuilt) RebuildCharacters();
+            if (HasVndb && !IsLoadingCharacters &&
+                (Game.Meta?.Characters == null || Game.Meta.CharactersVersion < MetadataService.CurrentCharactersVersion))
+                _ = LoadCharactersAsync(forceRefresh: false);
+        }
     }
 
     // ---------------- Персонажи VNDB ----------------
@@ -823,6 +831,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
     [ObservableProperty] private string? _charactersError;
     private CancellationTokenSource? _charCts;
     private List<VnCharacter>? _loadedCharacters;
+    private bool _charactersBuilt;
 
     private List<VnCharacter>? CurrentCharacters => Game.Meta?.Characters ?? _loadedCharacters;
 
@@ -835,6 +844,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
 
     private void RebuildCharacters()
     {
+        _charactersBuilt = true;
         CharacterGroups.Clear();
         var list = CurrentCharacters;
         if (list != null)
@@ -870,7 +880,7 @@ public sealed partial class GameDetailViewModel : ObservableObject
         {
             var ct = _charCts.Token;
             _loadedCharacters = await Task.Run(() => AppServices.Metadata.GetCharactersAsync(Game, forceRefresh, ct), ct);
-            RebuildCharacters();
+            if (_charactersBuilt || Tab == "characters") RebuildCharacters();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

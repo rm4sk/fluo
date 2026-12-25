@@ -33,7 +33,7 @@
 
     <!-- Карточка с группой настроек -->
     <Style x:Key="SetCard" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource SettingsSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>

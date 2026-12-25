@@ -42,10 +42,14 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
+    private SettingsViewModel? _settings;
+    public SettingsViewModel Settings => _settings ??= new SettingsViewModel();
+
     private void Navigate(object page)
     {
+        if (ReferenceEquals(CurrentPage, page)) return;
         if (CurrentPage is GameDetailViewModel old) old.Detach();
-        if (CurrentPage != page) _back.Push(CurrentPage);
+        _back.Push(CurrentPage);
         if (_back.Count > 20) { var arr = _back.ToArray(); _back.Clear(); foreach (var x in arr.Take(20).Reverse()) _back.Push(x); }
         CurrentPage = page;
         ActiveTab = page switch { StatsViewModel => "stats", SettingsViewModel => "settings", _ => "library" };
@@ -86,7 +90,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand] private void ShowStats() => Navigate(new StatsViewModel());
-    [RelayCommand] private void ShowSettings() => Navigate(new SettingsViewModel());
+    [RelayCommand]
+    private void ShowSettings()
+    {
+        if (ReferenceEquals(CurrentPage, Settings)) { Settings.RequestPendingScroll(); return; }
+        Navigate(Settings);
+    }
 
     [RelayCommand]
     private void AddFolder()

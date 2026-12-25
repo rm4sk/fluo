@@ -8,11 +8,13 @@ public sealed class AppSettings
     public const int CurrentSchema = 2;
 
     // Внешний вид
-    public string Theme { get; set; } = "Dark";          // Dark / Amoled / Midnight / Sakura / Forest / Sunset / Light / Sepia / DiscordLight / DiscordAsh / DiscordDark / DiscordOnyx
+    public string Theme { get; set; } = "Dark";
     public string? ThemeAccent { get; set; }             // пользовательский акцент #RRGGBB (null — цвет темы)
     public string? ThemeAccent2 { get; set; }            // второй акцент: кнопка «Играть», индикаторы
+    public string? ThemeAccentOwner { get; set; }        // тема, для которой сохранены акценты прежней версии
+    public bool? AnimationsEnabled { get; set; }         // null — следовать настройке Windows до первого выбора
     public string AppFont { get; set; } = "System";      // System / GoogleSans
-    public bool CompactTopNav { get; set; } = false;     // false — слова «БИБЛИОТЕКА» / «СТАТИСТИКА», true — компактные кнопки-иконки
+    public bool CompactTopNav { get; set; } = false;     // false — слова «Библиотека» / «Статистика», true — компактные кнопки-иконки
     public bool SplitFilterPanels { get; set; } = true;  // бета: разделять панель фильтров на 3 отдельные карточки
     public double CoverWidth { get; set; } = 180;          // ширина обложки в сетке
     public string ViewMode { get; set; } = "Grid";         // Grid / List

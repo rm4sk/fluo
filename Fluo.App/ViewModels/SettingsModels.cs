@@ -107,13 +107,17 @@ public sealed partial class LaunchSettingsModel : ObservableObject
         SteamInfo = app + "Fluo запускает игру через Steam, чтобы она отображалась в активности аккаунта. Окно Steam не открывается — только его уведомление о запуске; если Steam закрыт, он стартует свёрнутым в трей. Аргументы запуска передаются игре через Steam.";
     }
 
-    /// <summary>Подсказка под выбором локали: разрядность игры и какая программа будет использована.</summary>
+    private int _localeCheckVersion;
+
+    /// <summary>Подсказка под выбором локали: разрядность игры и какая программа будет использована (выполняется в фоне).</summary>
     private void UpdateLocaleInfo()
     {
+        int ver = ++_localeCheckVersion;
         LocaleInfoIsWarning = false;
         if (LocaleMethod == LocaleMethod.Off) { LocaleInfo = null; return; }
-        if (string.IsNullOrWhiteSpace(ExePath) || !File.Exists(ExePath)) { LocaleInfo = null; return; }
-        if (!string.Equals(Path.GetExtension(ExePath), ".exe", StringComparison.OrdinalIgnoreCase))
+        var exe = ExePath;
+        if (string.IsNullOrWhiteSpace(exe)) { LocaleInfo = null; return; }
+        if (!string.Equals(Path.GetExtension(exe), ".exe", StringComparison.OrdinalIgnoreCase))
         {
             LocaleInfo = "Эмуляция локали работает только с .exe-файлом игры.";
             LocaleInfoIsWarning = true;
@@ -122,19 +126,32 @@ public sealed partial class LaunchSettingsModel : ObservableObject
         var s = AppServices.Settings.Current;
         var paths = new LocaleToolPaths { LocaleEmulator = s.LocaleEmulatorPath, LocaleRemulator = s.LocaleRemulatorPath, Ntleas = s.NtleasPath };
         var spec = LocaleEmulation.Get(Locale);
-        var bits = LocaleEmulation.GetBitness(ExePath!);
-        try
+        var method = LocaleMethod;
+        var hasWrapper = !string.IsNullOrWhiteSpace(WrapperPath);
+        _ = Task.Run(() =>
         {
-            var l = LocaleEmulation.Build(LocaleMethod, spec, ExePath!, null, paths, dryRun: true);
-            LocaleInfo = $"Игра {LocaleEmulation.BitnessName(bits)} — запуск с локалью {spec.Culture} через {l.ToolName}.";
-        }
-        catch (GameLaunchException ex)
-        {
-            LocaleInfo = ex.Message.Contains(LocaleEmulation.BitnessName(bits)) ? ex.Message : $"Игра {LocaleEmulation.BitnessName(bits)}. " + ex.Message;
-            LocaleInfoIsWarning = true;
-        }
-        if (!string.IsNullOrWhiteSpace(WrapperPath) && !LocaleInfoIsWarning)
-            LocaleInfo += " Программа-обёртка при этом не используется.";
+            if (!File.Exists(exe)) return;
+            var bits = LocaleEmulation.GetBitness(exe);
+            string info;
+            bool warn = false;
+            try
+            {
+                var l = LocaleEmulation.Build(method, spec, exe, null, paths, dryRun: true);
+                info = $"Игра {LocaleEmulation.BitnessName(bits)} — запуск с локалью {spec.Culture} через {l.ToolName}.";
+                if (hasWrapper) info += " Программа-обёртка при этом не используется.";
+            }
+            catch (GameLaunchException ex)
+            {
+                info = ex.Message.Contains(LocaleEmulation.BitnessName(bits)) ? ex.Message : $"Игра {LocaleEmulation.BitnessName(bits)}. " + ex.Message;
+                warn = true;
+            }
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                if (ver != _localeCheckVersion) return;
+                LocaleInfo = info;
+                LocaleInfoIsWarning = warn;
+            });
+        });
     }
 
     private void Validate()

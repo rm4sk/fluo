@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using Fluo.App.Services;
 
 namespace Fluo.App.Controls;
@@ -95,7 +94,11 @@ public sealed class BarChart : FrameworkElement
         SnapsToDevicePixels = true;
         _tip = new ChartTip(this);
         Loaded += (_, _) => { ThemeManager.ThemeChanged += OnTheme; Animate(); };
-        Unloaded += (_, _) => ThemeManager.ThemeChanged -= OnTheme;
+        Unloaded += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= OnTheme;
+            Motion.Stop(this, ProgressProperty);
+        };
     }
 
     private void OnTheme() => InvalidateVisual();
@@ -107,15 +110,7 @@ public sealed class BarChart : FrameworkElement
         if (IsLoaded) Animate();
     }
 
-    private void Animate()
-    {
-        if (ChartDraw.IsEmpty(Items)) { BeginAnimation(ProgressProperty, null); Progress = 1; return; }
-        var a = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Orientation == ChartOrientation.Vertical ? 650 : 550))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        };
-        BeginAnimation(ProgressProperty, a);
-    }
+    private void Animate() => Motion.DrawChart(this, ProgressProperty, ChartDraw.IsEmpty(Items));
 
     protected override Size MeasureOverride(Size available)
     {
