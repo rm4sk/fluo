@@ -15,7 +15,7 @@ public sealed record ThemeDef(
     string Danger, string Warning, string Star, string ScrollThumb, string Chip, string Placeholder);
 
 /// <summary>
-/// Темы оформления: 8 готовых палитр (в т.ч. AMOLED) + пользовательские акцентные цвета поверх любой из них.
+/// Темы оформления: 12 готовых палитр (в т.ч. AMOLED и темы в стиле Discord) + пользовательские акцентные цвета поверх любой из них.
 /// Словарь цветов собирается в коде и подменяет тему в ресурсах приложения; элементы используют DynamicResource
 /// и перекрашиваются сразу, без перезапуска.
 /// </summary>
@@ -55,12 +55,28 @@ public static class ThemeManager
             "#F4EFE6", "#ECE4D6", "#FBF8F2", "#F6F1E8", "#FBF8F2", "#FFFDF9", "#DDD3C2", "#E8DFCF", "#DED3C0",
             "#2B2419", "#5E5242", "#958871", "#B5651D", "#2F8F83",
             "#D64545", "#C98A06", "#E09A00", "#CDBFA8", "#EAE1D2", "#E6DDCC"),
+        new ThemeDef("DiscordLight", "Discord Light", false,
+            "#FBFBFB", "#F2F3F5", "#FFFFFF", "#F2F3F5", "#FFFFFF", "#FFFFFF", "#E3E5E8", "#E6E8EC", "#D9DCE2",
+            "#2E3338", "#4E5058", "#6D6F78", "#5865F2", "#2DC770",
+            "#DA373C", "#C78A00", "#F0B232", "#C4C9CE", "#E3E5E8", "#EBEDEF"),
+        new ThemeDef("DiscordAsh", "Discord Ash", true,
+            "#323339", "#2C2D32", "#36373E", "#3B3C44", "#383941", "#27282D", "#454751", "#40424B", "#4A4C56",
+            "#F2F3F5", "#B5BAC1", "#949BA4", "#727DF6", "#43D17A",
+            "#F23F43", "#F0B232", "#F0B232", "#52545E", "#42444E", "#2B2D31"),
+        new ThemeDef("DiscordDark", "Discord Dark", true,
+            "#1A1A1E", "#121214", "#202024", "#242429", "#222327", "#141417", "#2E2E35", "#2A2A31", "#33333C",
+            "#F2F3F5", "#B5BAC1", "#82858F", "#6975F5", "#43D17A",
+            "#F23F43", "#F0B232", "#F0B232", "#3A3B43", "#2B2B33", "#16161A"),
+        new ThemeDef("DiscordOnyx", "Discord Onyx", true,
+            "#000000", "#070709", "#0C0C0E", "#131316", "#111114", "#09090B", "#1E1E24", "#1A1A20", "#23232A",
+            "#ECEEF0", "#A9ADB6", "#747780", "#5865F2", "#43D17A",
+            "#F23F43", "#F0B232", "#F0B232", "#2B2B33", "#17171C", "#0E0E12"),
     };
 
     /// <summary>Готовые акцентные цвета для быстрого выбора в редакторе.</summary>
     public static readonly IReadOnlyList<string> AccentSwatches = new[]
     {
-        "#8B7BFF", "#4F9DFF", "#22C3EE", "#3DE6C0", "#4ADE80", "#A3E635",
+        "#8B7BFF", "#5865F2", "#4F9DFF", "#22C3EE", "#3DE6C0", "#4ADE80", "#A3E635",
         "#FACC15", "#FF8A4C", "#FF5C7A", "#FF7EB6", "#C9A0FF", "#E8EAF2",
     };
 

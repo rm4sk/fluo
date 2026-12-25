@@ -8,7 +8,7 @@ public sealed class AppSettings
     public const int CurrentSchema = 2;
 
     // Внешний вид
-    public string Theme { get; set; } = "Dark";          // Dark / Amoled / Midnight / Sakura / Forest / Sunset / Light / Sepia
+    public string Theme { get; set; } = "Dark";          // Dark / Amoled / Midnight / Sakura / Forest / Sunset / Light / Sepia / DiscordLight / DiscordAsh / DiscordDark / DiscordOnyx
     public string? ThemeAccent { get; set; }             // пользовательский акцент #RRGGBB (null — цвет темы)
     public string? ThemeAccent2 { get; set; }            // второй акцент: кнопка «Играть», индикаторы
     public string AppFont { get; set; } = "System";      // System / GoogleSans
