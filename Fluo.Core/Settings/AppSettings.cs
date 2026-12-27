@@ -8,6 +8,7 @@ public sealed class AppSettings
     public const int CurrentSchema = 2;
 
     // Внешний вид
+    public string Language { get; set; } = "ru";         // ru / en / uk / ja
     public string Theme { get; set; } = "Dark";
     public string? ThemeAccent { get; set; }             // пользовательский акцент #RRGGBB (null — цвет темы)
     public string? ThemeAccent2 { get; set; }            // второй акцент: кнопка «Играть», индикаторы
@@ -97,11 +98,30 @@ public sealed class AppSettings
     public DateTime? LastUpdateCheckUtc { get; set; }
     public string? SkippedUpdateVersion { get; set; }
 
-    // Учёт времени
+    // Учёт времени и встроенное отслеживание чтения (аналог ExStatic)
+    public string PlaytimeTrackingMode { get; set; } = "Classic"; // Classic / Reading
     public bool CountOnlyWhenForeground { get; set; } = true;
     public int IdleTimeoutMinutes { get; set; } = 3;          // 0 = не учитывать простой
     public int MinSessionSeconds { get; set; } = 10;
     public int ProcessGraceSeconds { get; set; } = 6;
+    public int ReadingAfkSeconds { get; set; } = 60;          // пауза чтения без новых строк (в режиме Reading)
+    public bool ReadingTrackInClassicMode { get; set; } = true; // считать символы и в классическом режиме
+    public bool ReadingTrackClipboard { get; set; } = true;   // перехват текста из буфера обмена (Textractor / LunaTranslator / OCR)
+    public bool ReadingTrackWebSocketClient { get; set; } = false; // подключение к texthooker/Agent/Luna WebSocket
+    public string ReadingWebSocketUrl { get; set; } = "ws://127.0.0.1:6677";
+    public bool ReadingTrackWebSocketServer { get; set; } = true;  // встроенный локальный WebSocket-сервер (совместим с ExStatic)
+    public int ReadingWebSocketPort { get; set; } = 6969;
+    public bool ReadingIgnorePunctuation { get; set; } = true; // исключать пробелы и знаки препинания (как в ExStatic)
+
+    // Интеграция с Discord (Discord Rich Presence)
+    public bool DiscordRpcEnabled { get; set; } = false;
+    public string DiscordRpcMode { get; set; } = "InGame";    // InGame / All
+    public bool DiscordShowGameTitle { get; set; } = true;
+    public bool DiscordShowCover { get; set; } = true;
+    public bool DiscordShowVndbButton { get; set; } = true;
+    public bool DiscordShowCharsRead { get; set; } = true;
+    public bool DiscordHideNsfw { get; set; } = true;
+    public string? DiscordClientId { get; set; }              // опциональный Discord Application ID
 
     // Резервное копирование
     public bool AutoBackupEnabled { get; set; } = false;

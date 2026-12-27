@@ -135,6 +135,12 @@
                     <TextBlock x:Name="FpsText" Style="{StaticResource OvText}" FontFamily="Consolas" FontSize="11.5"/>
                 </Border>
 
+                <!-- Прочитано символов (встроенный трекер чтения) -->
+                <Border Margin="2,0" Padding="8,2" CornerRadius="6" Background="#22FFFFFF" VerticalAlignment="Center"
+                        Visibility="{Binding ReadingText, Converter={StaticResource StrToVis}}" ToolTip="Прочитано символов и скорость чтения за текущую сессию">
+                    <TextBlock Text="{Binding ReadingText}" Style="{StaticResource OvText}" FontSize="11.5" Foreground="#3DE6C0"/>
+                </Border>
+
                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource OvText}" Foreground="#FFC857" Margin="4,0" FontSize="11.5"
                            Visibility="{Binding StatusText, Converter={StaticResource StrToVis}}"/>
 

@@ -22,7 +22,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _compactTopNav;
 
     private readonly Stack<object> _back = new();
+    private readonly Stack<object> _forward = new();
     public bool CanGoBack => _back.Count > 0;
+    public bool CanGoForward => _forward.Count > 0;
 
     public MainViewModel()
     {
@@ -50,10 +52,25 @@ public sealed partial class MainViewModel : ObservableObject
         if (ReferenceEquals(CurrentPage, page)) return;
         if (CurrentPage is GameDetailViewModel old) old.Detach();
         _back.Push(CurrentPage);
-        if (_back.Count > 20) { var arr = _back.ToArray(); _back.Clear(); foreach (var x in arr.Take(20).Reverse()) _back.Push(x); }
+        _forward.Clear();
+        TrimStack(_back);
+        SetCurrentPage(page);
+    }
+
+    private void SetCurrentPage(object page)
+    {
         CurrentPage = page;
         ActiveTab = page switch { StatsViewModel => "stats", SettingsViewModel => "settings", _ => "library" };
         OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
+    }
+
+    private static void TrimStack(Stack<object> stack)
+    {
+        if (stack.Count <= 20) return;
+        var arr = stack.ToArray();
+        stack.Clear();
+        foreach (var x in arr.Take(20).Reverse()) stack.Push(x);
     }
 
     public void OpenGame(Game g, string? tab = null)
@@ -66,11 +83,8 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void GoHome()
     {
-        if (CurrentPage is GameDetailViewModel old) old.Detach();
-        _back.Clear();
-        CurrentPage = Library;
-        ActiveTab = "library";
-        OnPropertyChanged(nameof(CanGoBack));
+        if (ReferenceEquals(CurrentPage, Library)) return;
+        Navigate(Library);
     }
 
     [RelayCommand]
@@ -78,15 +92,58 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_back.Count == 0) return;
         if (CurrentPage is GameDetailViewModel old) old.Detach();
+        var prev = CurrentPage;
         var p = _back.Pop();
         if (p is GameDetailViewModel d)
         {
             if (AppServices.Library.Find(d.Game.Id) == null) { GoBack(); return; }
             p = new GameDetailViewModel(d.Game) { Tab = d.Tab };
         }
-        CurrentPage = p;
-        ActiveTab = p switch { StatsViewModel => "stats", SettingsViewModel => "settings", _ => "library" };
-        OnPropertyChanged(nameof(CanGoBack));
+        _forward.Push(prev);
+        TrimStack(_forward);
+        SetCurrentPage(p);
+    }
+
+    [RelayCommand]
+    private void GoForward()
+    {
+        if (_forward.Count == 0) return;
+        if (CurrentPage is GameDetailViewModel old) old.Detach();
+        var prev = CurrentPage;
+        var p = _forward.Pop();
+        if (p is GameDetailViewModel d)
+        {
+            if (AppServices.Library.Find(d.Game.Id) == null) { GoForward(); return; }
+            p = new GameDetailViewModel(d.Game) { Tab = d.Tab };
+        }
+        _back.Push(prev);
+        TrimStack(_back);
+        SetCurrentPage(p);
+    }
+
+    [RelayCommand]
+    private void PickRandomGame()
+    {
+        // Если открыта библиотека с выбранной категорией/фильтром — выбираем из текущего списка; иначе из всех видимых игр
+        List<Game> pool;
+        if (ReferenceEquals(CurrentPage, Library) && Library.Filtered.Count > 0)
+            pool = Library.Filtered.Select(i => i.Game).ToList();
+        else
+            pool = AppServices.Library.Games.Where(g => !g.Hidden || AppServices.Settings.Current.ShowHiddenGames).ToList();
+
+        if (pool.Count == 0)
+        {
+            AppServices.Toasts.Show("Лотерея", "В библиотеке пока нет игр для выбора.", ToastKind.Info);
+            return;
+        }
+
+        long? currentId = CurrentPage is GameDetailViewModel cur ? cur.Game.Id : null;
+        if (currentId != null && pool.Count > 1)
+            pool = pool.Where(g => g.Id != currentId.Value).ToList();
+
+        var picked = pool[Random.Shared.Next(pool.Count)];
+        OpenGame(picked);
+        AppServices.Toasts.Show("Лотерея", $"Выпала новелла: {picked.DisplayTitle}", ToastKind.Success, seconds: 3);
     }
 
     [RelayCommand] private void ShowStats() => Navigate(new StatsViewModel());

@@ -146,7 +146,20 @@ public sealed partial class GameRuntime : ObservableObject
     private void OnTicked(GameSession s)
     {
         if (!_states.TryGetValue(s.Game.Id, out var st)) return;
-        st.ElapsedText = Format.Duration(s.DurationSeconds) + (s.PauseReason != null ? " · пауза: " + s.PauseReason : "");
+        var baseText = Format.Duration(s.DurationSeconds) + (s.PauseReason != null ? " · пауза: " + s.PauseReason : "");
+        if (s.CharsRead > 0)
+        {
+            var cph = s.CharsPerHour;
+            st.ReadingText = cph > 0
+                ? $"{s.CharsRead.ToString("N0", Format.Ru)} симв. · {cph.ToString("N0", Format.Ru)} симв/ч"
+                : $"{s.CharsRead.ToString("N0", Format.Ru)} симв.";
+            st.ElapsedText = baseText + " · " + st.ReadingText;
+        }
+        else
+        {
+            st.ReadingText = "";
+            st.ElapsedText = baseText;
+        }
         // Если окно так и не найдено — предлагаем выбрать вручную (один раз)
         if (!st.HasWindow && s.HasEverHadProcess && (DateTime.UtcNow - s.StartedUtc).TotalSeconds > 25 && st.StatusText != "Окно не найдено")
         {
@@ -172,8 +185,13 @@ public sealed partial class GameRuntime : ObservableObject
             if (mw.WindowState == WindowState.Minimized) mw.WindowState = WindowState.Normal;
             mw.Activate();
         }
-        if (s.DurationSeconds >= AppServices.Settings.Current.MinSessionSeconds)
-            AppServices.Toasts.Show("Игровая сессия завершена", $"«{s.Game.DisplayTitle}»: {Format.Duration(s.DurationSeconds)}. Всего: {Format.Duration(s.Game.TotalSeconds)}.", ToastKind.Success);
+        if (s.DurationSeconds >= AppServices.Settings.Current.MinSessionSeconds || s.CharsRead > 0)
+        {
+            var charsPart = s.CharsRead > 0
+                ? $" · {s.CharsRead.ToString("N0", Format.Ru)} симв." + (s.CharsPerHour > 0 ? $" ({s.CharsPerHour.ToString("N0", Format.Ru)} симв/ч)" : "")
+                : "";
+            AppServices.Toasts.Show("Игровая сессия завершена", $"«{s.Game.DisplayTitle}»: {Format.Duration(s.DurationSeconds)}{charsPart}. Всего: {Format.Duration(s.Game.TotalSeconds)}.", ToastKind.Success);
+        }
     }
 
     // ======================= Масштабирование =======================

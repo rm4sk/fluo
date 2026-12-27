@@ -27,6 +27,8 @@ public sealed class GameSession : IDisposable
     private DateTime _lastAliveUtc = DateTime.UtcNow;
     private DateTime _lastHeartbeatUtc = DateTime.UtcNow;
     private double _duration;
+    private long _charsRead;
+    private long _linesRead;
     private bool _ended;
     private bool _ticking;
 
@@ -34,6 +36,9 @@ public sealed class GameSession : IDisposable
     public long SessionId { get; }
     public DateTime StartedUtc { get; }
     public long DurationSeconds => (long)_duration;
+    public long CharsRead => Interlocked.Read(ref _charsRead);
+    public long LinesRead => Interlocked.Read(ref _linesRead);
+    public int CharsPerHour => DurationSeconds >= 10 && CharsRead > 0 ? (int)Math.Round(CharsRead * 3600.0 / DurationSeconds) : 0;
     public IntPtr GameWindow { get; private set; }
     public bool ManualWindow { get; private set; }
     public HashSet<uint> CurrentPids { get; private set; } = new();
@@ -42,6 +47,8 @@ public sealed class GameSession : IDisposable
 
     // Параметры учёта
     public bool CountOnlyWhenForeground { get; set; }
+    public bool UseReadingMode { get; set; }
+    public int ReadingAfkSeconds { get; set; } = 60;
     public int GraceSeconds { get; set; } = 6;
     /// <summary>Сколько ждать появления первого процесса игры (запуск через Steam может занять дольше: клиент стартует и проверяет игру).</summary>
     public int StartupGraceSeconds { get; set; } = 20;
@@ -55,24 +62,67 @@ public sealed class GameSession : IDisposable
     private double _countedSinceActivity; // засчитано с последнего ввода — снимается, если простой превысил порог
     private bool _idle;
 
-    /// <summary>Сохранение длительности (sessionId, seconds) — вызывается каждые ~15 с.</summary>
-    public Action<long, long>? Heartbeat { get; set; }
+    private bool _hasReadingActivity;
+    private DateTime _lastReadingUtc;
+    private double _countedSinceReading;
+    private bool _readingIdle;
+    private bool _useExplicitExStaticTime;
+
+    /// <summary>Сохранение длительности и прогресса чтения (sessionId, seconds, charsRead, linesRead) — вызывается каждые ~15 с.</summary>
+    public Action<long, long, long, long>? Heartbeat { get; set; }
     public event Action<GameSession>? WindowChanged;
     public event Action<GameSession>? Ended;
     public event Action<GameSession>? Ticked;
 
     private readonly IReadOnlyCollection<string> _extraNames;
 
-    public GameSession(Game game, long sessionId, DateTime startedUtc, long alreadyCounted, IEnumerable<uint> initialPids)
+    public GameSession(Game game, long sessionId, DateTime startedUtc, long alreadyCounted, IEnumerable<uint> initialPids, long alreadyChars = 0, long alreadyLines = 0)
     {
         Game = game;
         SessionId = sessionId;
         StartedUtc = startedUtc;
         _duration = alreadyCounted;
+        _charsRead = alreadyChars;
+        _linesRead = alreadyLines;
+        if (alreadyChars > 0) { _hasReadingActivity = true; _lastReadingUtc = DateTime.UtcNow; }
         foreach (var p in initialPids) _known[p] = DateTime.UtcNow;
         _extraNames = (game.ExtraProcessNames ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(n => n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n : n + ".exe").ToList();
+    }
+
+    /// <summary>Записать новую строку текста или пакет ExStatic для текущей сессии.</summary>
+    public void RecordReading(long chars, long lines, double? explicitSeconds = null, bool isAbsoluteTotal = false)
+    {
+        lock (_sync)
+        {
+            if (_ended) return;
+            if (isAbsoluteTotal)
+            {
+                if (chars > _charsRead) _charsRead = chars;
+                if (lines > 0) _linesRead += lines;
+            }
+            else
+            {
+                if (chars > 0) _charsRead += chars;
+                if (lines > 0) _linesRead += lines;
+            }
+
+            _hasReadingActivity = true;
+            _lastReadingUtc = DateTime.UtcNow;
+            _countedSinceReading = 0;
+            if (_readingIdle)
+            {
+                _readingIdle = false;
+                Log.Info($"«{Game.Title}»: поступил новый текст — учёт чтения продолжен");
+            }
+
+            if (UseReadingMode && explicitSeconds is double sec && sec > 0 && sec <= 3600)
+            {
+                _useExplicitExStaticTime = true;
+                _duration += sec;
+            }
+        }
     }
 
     /// <summary>Запуск процесса игры. Возвращает PID (или 0, если оболочка не вернула процесс).</summary>
@@ -166,39 +216,71 @@ public sealed class GameSession : IDisposable
                 HasEverHadProcess = true;
                 _lastAliveUtc = now;
                 string? pause = null;
-                if (CountOnlyWhenForeground)
+                if (UseReadingMode)
                 {
-                    var fg = Win32.GetForegroundWindow();
-                    bool active = fg != IntPtr.Zero && pids.Contains(Win32.PidOf(fg)) && !Win32.IsIconic(fg)
-                                  && !(GameWindow != IntPtr.Zero && Win32.IsIconic(GameWindow));
-                    if (!active) pause = "окно игры неактивно";
-                }
-                if (IdleThresholdSeconds > 0)
-                {
-                    var mon = InputActivityMonitor.Instance;
-                    mon.Poll();
-                    var last = mon.LastActivityUtc;
-                    if (last > _lastActivitySeen)
+                    if (_useExplicitExStaticTime)
                     {
-                        _lastActivitySeen = last;
-                        _countedSinceActivity = 0;
-                        if (_idle) { _idle = false; Log.Info($"«{Game.Title}»: активность возобновлена, учёт продолжен"); }
+                        if (ReadingAfkSeconds > 0 && (now - _lastReadingUtc).TotalSeconds >= ReadingAfkSeconds)
+                            pause = "пауза чтения";
                     }
-                    if (!_idle && (now - _lastActivitySeen).TotalSeconds >= IdleThresholdSeconds)
+                    else if (!_hasReadingActivity)
                     {
-                        // Порог простоя превышен: время с последнего ввода тоже не засчитываем
-                        _idle = true;
-                        _duration = Math.Max(0, _duration - _countedSinceActivity);
-                        Log.Info($"«{Game.Title}»: простой {IdleThresholdSeconds} с — учёт приостановлен, снято {(long)_countedSinceActivity} с");
-                        _countedSinceActivity = 0;
+                        pause = "ожидание текста";
                     }
-                    if (_idle) pause ??= "простой";
+                    else if (ReadingAfkSeconds > 0)
+                    {
+                        if (!_readingIdle && (now - _lastReadingUtc).TotalSeconds >= ReadingAfkSeconds)
+                        {
+                            _readingIdle = true;
+                            _duration = Math.Max(0, _duration - _countedSinceReading);
+                            Log.Info($"«{Game.Title}»: нет новых строк {ReadingAfkSeconds} с — пауза чтения, снято {(long)_countedSinceReading} с");
+                            _countedSinceReading = 0;
+                        }
+                        if (_readingIdle) pause = "пауза чтения";
+                    }
+                    PauseReason = pause;
+                    if (pause == null && !_useExplicitExStaticTime)
+                    {
+                        _duration += delta;
+                        _countedSinceReading += delta;
+                    }
                 }
-                PauseReason = pause;
-                if (pause == null)
+                else
                 {
-                    _duration += delta;
-                    _countedSinceActivity += delta;
+                    if (CountOnlyWhenForeground)
+                    {
+                        var fg = Win32.GetForegroundWindow();
+                        bool active = fg != IntPtr.Zero && pids.Contains(Win32.PidOf(fg)) && !Win32.IsIconic(fg)
+                                      && !(GameWindow != IntPtr.Zero && Win32.IsIconic(GameWindow));
+                        if (!active) pause = "окно игры неактивно";
+                    }
+                    if (IdleThresholdSeconds > 0)
+                    {
+                        var mon = InputActivityMonitor.Instance;
+                        mon.Poll();
+                        var last = mon.LastActivityUtc;
+                        if (last > _lastActivitySeen)
+                        {
+                            _lastActivitySeen = last;
+                            _countedSinceActivity = 0;
+                            if (_idle) { _idle = false; Log.Info($"«{Game.Title}»: активность возобновлена, учёт продолжен"); }
+                        }
+                        if (!_idle && (now - _lastActivitySeen).TotalSeconds >= IdleThresholdSeconds)
+                        {
+                            // Порог простоя превышен: время с последнего ввода тоже не засчитываем
+                            _idle = true;
+                            _duration = Math.Max(0, _duration - _countedSinceActivity);
+                            Log.Info($"«{Game.Title}»: простой {IdleThresholdSeconds} с — учёт приостановлен, снято {(long)_countedSinceActivity} с");
+                            _countedSinceActivity = 0;
+                        }
+                        if (_idle) pause ??= "простой";
+                    }
+                    PauseReason = pause;
+                    if (pause == null)
+                    {
+                        _duration += delta;
+                        _countedSinceActivity += delta;
+                    }
                 }
 
                 // Окно игры: пересоздание окна, смена заголовка, несколько окон
@@ -233,7 +315,7 @@ public sealed class GameSession : IDisposable
             if ((now - _lastHeartbeatUtc).TotalSeconds >= 15)
             {
                 _lastHeartbeatUtc = now;
-                try { Heartbeat?.Invoke(SessionId, DurationSeconds); } catch (Exception ex) { Log.Error("Heartbeat", ex); }
+                try { Heartbeat?.Invoke(SessionId, DurationSeconds, CharsRead, LinesRead); } catch (Exception ex) { Log.Error("Heartbeat", ex); }
             }
             Ticked?.Invoke(this);
         }

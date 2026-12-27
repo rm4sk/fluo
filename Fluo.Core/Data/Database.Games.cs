@@ -9,7 +9,7 @@ public sealed partial class Database
     private const string GameColumns = @"id, title, folder_path, exe_path, working_dir, launch_args, run_as_admin, engine, fingerprint, exe_size,
         vndb_id, identify_state, meta_updated_utc, status, favorite, hidden, user_rating, user_review, notes,
         date_added_utc, last_played_utc, total_seconds, last_session_seconds, is_missing, cover_path, banner_path,
-        custom_cover, custom_banner, upscale_profile_id, custom_genres, wrapper_path, wrapper_args, extra_process_names, vndb_notes, locale_method, locale, steam_app_id, launch_via_steam, release_info, translator";
+        custom_cover, custom_banner, upscale_profile_id, custom_genres, wrapper_path, wrapper_args, extra_process_names, vndb_notes, locale_method, locale, steam_app_id, launch_via_steam, release_info, translator, total_chars_read, last_session_chars";
 
     private static Game ReadGame(SqliteDataReader r)
     {
@@ -53,6 +53,8 @@ public sealed partial class Database
             SteamAppId = r.IsDBNull(36) ? null : (int)r.GetInt64(36),
             LaunchViaSteam = r.GetInt64(37) != 0,
             TranslatorManual = Str(r, 39),
+            TotalCharsRead = r.GetInt64(40),
+            LastSessionChars = r.GetInt64(41),
         };
         if (Str(r, 38) is { Length: > 0 } rel)
         {
@@ -196,23 +198,25 @@ public sealed partial class Database
         tx.Commit();
     }
 
-    /// <summary>Пересчитывает суммарное время по сессиям (единственный источник истины — таблица sessions).</summary>
-    public (long total, long last, DateTime? lastPlayed) RecalculatePlaytime(long gameId)
+    /// <summary>Пересчитывает суммарное время и прочитанные символы по сессиям (единственный источник истины — таблица sessions).</summary>
+    public (long total, long last, DateTime? lastPlayed, long totalChars, long lastChars) RecalculatePlaytime(long gameId)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
         Exec(c, @"UPDATE games SET
                 total_seconds = COALESCE((SELECT SUM(duration_seconds) FROM sessions WHERE game_id=$id), 0),
                 last_session_seconds = COALESCE((SELECT duration_seconds FROM sessions WHERE game_id=$id ORDER BY start_utc DESC LIMIT 1), 0),
-                last_played_utc = (SELECT MAX(start_utc) FROM sessions WHERE game_id=$id)
+                last_played_utc = (SELECT MAX(start_utc) FROM sessions WHERE game_id=$id),
+                total_chars_read = COALESCE((SELECT SUM(chars_read) FROM sessions WHERE game_id=$id), 0),
+                last_session_chars = COALESCE((SELECT chars_read FROM sessions WHERE game_id=$id ORDER BY start_utc DESC LIMIT 1), 0)
               WHERE id=$id", tx, ("$id", gameId));
         tx.Commit();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT total_seconds, last_session_seconds, last_played_utc FROM games WHERE id=$id";
+        cmd.CommandText = "SELECT total_seconds, last_session_seconds, last_played_utc, total_chars_read, last_session_chars FROM games WHERE id=$id";
         cmd.Parameters.AddWithValue("$id", gameId);
         using var r = cmd.ExecuteReader();
-        if (!r.Read()) return (0, 0, null);
-        return (r.GetInt64(0), r.GetInt64(1), ParseDateN(Str(r, 2)));
+        if (!r.Read()) return (0, 0, null, 0, 0);
+        return (r.GetInt64(0), r.GetInt64(1), ParseDateN(Str(r, 2)), r.GetInt64(3), r.GetInt64(4));
     }
 
     /// <summary>Массовая замена префикса пути (перенос библиотеки на другой диск/ПК).</summary>

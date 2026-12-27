@@ -83,6 +83,8 @@ public sealed class Game
     public DateTime? LastPlayedUtc { get; set; }
     public long TotalSeconds { get; set; }
     public long LastSessionSeconds { get; set; }
+    public long TotalCharsRead { get; set; }
+    public long LastSessionChars { get; set; }
 
     public bool IsMissing { get; set; }
     /// <summary>Пути в хранилище лаунчера (формат AppPaths.ToStoragePath).</summary>

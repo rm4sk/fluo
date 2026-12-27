@@ -1,8 +1,10 @@
 using Fluo.Core.Backup;
 using Fluo.Core.Data;
+using Fluo.Core.Discord;
 using Fluo.Core.Launch;
 using Fluo.Core.Library;
 using Fluo.Core.Media;
+using Fluo.Core.Reading;
 using Fluo.Core.Settings;
 using Fluo.Core.Upscale;
 using Fluo.Core.Vndb;
@@ -29,6 +31,8 @@ public static class AppServices
     public static ProfileService Profiles { get; private set; } = null!;
     public static VndbSyncService Sync { get; private set; } = null!;
     public static Fluo.Core.Translation.TranslationService Translator { get; private set; } = null!;
+    public static ReadingTrackerService Reading { get; private set; } = null!;
+    public static DiscordPresenceService Discord { get; private set; } = null!;
 
     public static void Initialize(SettingsService settings, Database db)
     {
@@ -42,6 +46,11 @@ public static class AppServices
         Metadata = new MetadataService(Vndb, db, settings, Images);
         MetaQueue = new MetadataQueue(Metadata, Library, settings);
         Sessions = new SessionManager(db, settings);
+        Reading = new ReadingTrackerService(settings);
+        Sessions.AttachReadingTracker(Reading);
+        Reading.Start();
+        Discord = new DiscordPresenceService(Sessions, settings);
+        Discord.Start();
         Backup = new BackupService(db, settings);
         Upscaler = new UpscalerClient();
         Profiles = new ProfileService(db, settings);
@@ -69,6 +78,8 @@ public static class AppServices
     public static void Shutdown()
     {
         try { Runtime?.Shutdown(); } catch { }
+        try { Discord?.Dispose(); } catch { }
+        try { Reading?.Dispose(); } catch { }
         try { Sessions?.SaveAllOnExit(); } catch { }
         try { Upscaler?.Dispose(); } catch { }
         try { Hotkeys?.Dispose(); } catch { }

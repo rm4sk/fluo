@@ -225,6 +225,14 @@
                         <TextBlock Text="ПОСЛЕДНЯЯ СЕССИЯ" Style="{StaticResource StatLabel}"/>
                         <TextBlock Text="{Binding LastSessionText}" Style="{StaticResource StatValue}"/>
                     </StackPanel>
+                    <StackPanel Margin="0,0,40,4" Visibility="{Binding HasCharsRead, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="ПРОЧИТАНО" Style="{StaticResource StatLabel}"/>
+                        <TextBlock Text="{Binding TotalCharsText}" Style="{StaticResource StatValue}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,40,4" Visibility="{Binding HasReadingSpeed, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="СКОРОСТЬ ЧТЕНИЯ" Style="{StaticResource StatLabel}"/>
+                        <TextBlock Text="{Binding ReadingSpeedText}" Style="{StaticResource StatValue}"/>
+                    </StackPanel>
                     <StackPanel Margin="0,0,40,4" ToolTip="{Binding VndbVotesText}">
                         <TextBlock Text="РЕЙТИНГ VNDB" Style="{StaticResource StatLabel}"/>
                         <TextBlock Text="{Binding VndbRatingText}" Style="{StaticResource StatValue}"/>
@@ -840,7 +848,11 @@
                                                 </Border.Width>
                                             </Border>
                                         </Grid>
-                                        <TextBlock Grid.Column="4" Text="{Binding StateText}" Foreground="{DynamicResource WarningBrush}" FontSize="12"/>
+                                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CharsText}" Foreground="{DynamicResource SubTextBrush}" FontSize="12" Margin="0,0,10,0"
+                                                       Visibility="{Binding CharsText, Converter={StaticResource StrToVis}}"/>
+                                            <TextBlock Text="{Binding StateText}" Foreground="{DynamicResource WarningBrush}" FontSize="12"/>
+                                        </StackPanel>
                                         <Button Grid.Column="5" Style="{StaticResource IconButton}" Width="28" Height="26" FontSize="11" Content="&#xE74D;" ToolTip="Удалить запись"
                                                 Command="{Binding DataContext.DeleteSessionCommand, ElementName=Root}" CommandParameter="{Binding}"/>
                                     </Grid>

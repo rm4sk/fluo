@@ -58,6 +58,7 @@ public sealed partial class GameRunState : ObservableObject
     [ObservableProperty] private string? _statusText;
     [ObservableProperty] private bool _hasWindow;
     [ObservableProperty] private string _elapsedText = "";
+    [ObservableProperty] private string _readingText = "";
     [ObservableProperty] private int _monitorHz;
     [ObservableProperty] private string _scaleInfo = "";
 

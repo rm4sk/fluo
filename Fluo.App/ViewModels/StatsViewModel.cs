@@ -220,6 +220,15 @@ public sealed partial class StatsViewModel : ObservableObject
             new("\uEDA2", "Место на диске", "…", "подсчёт размера игр"),
             new("\uEB9F", "Скриншоты на диске", "…", "подсчёт"),
         };
+        if (st.TotalCharsRead > 0)
+        {
+            var list = Cards.ToList();
+            list.Add(new("\uE8F2", "Прочитано символов", Num(st.TotalCharsRead),
+                st.TotalLinesRead > 0 ? $"{Num(st.TotalLinesRead)} строк" : "по трекеру чтения"));
+            if (st.AverageCharsPerHour > 0)
+                list.Add(new("\uEC4A", "Скорость чтения", $"{Num(st.AverageCharsPerHour)} симв/ч", "средняя по сессиям с текстом"));
+            Cards = list;
+        }
         _ = LoadSizesAsync(_version, includeHidden);
 
         TopGenres = st.TopGenres.Select(c => new ChartItem(c.Label, c.Value, Num(c.Value), $"{c.Label}: {Games(c.Value)}")).ToList();

@@ -13,7 +13,7 @@ public sealed partial class Database
     public string FilePath { get; }
 
     /// <summary>Текущая версия схемы. При изменении схемы добавляйте новую миграцию в Migrations.</summary>
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
 
     /// <summary>Вызывается после каждого UpdateGame (используется синхронизацией VNDB для обнаружения локальных изменений).</summary>
     public event Action<Models.Game>? GameSaved;
@@ -171,6 +171,14 @@ public sealed partial class Database
         {
             "ALTER TABLE games ADD COLUMN release_info TEXT",
             "ALTER TABLE games ADD COLUMN translator TEXT",
+        },
+        // v6 — встроенное отслеживание чтения (символы, строки, скорость чтения — аналог ExStatic)
+        new[]
+        {
+            "ALTER TABLE sessions ADD COLUMN chars_read INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE sessions ADD COLUMN lines_read INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE games ADD COLUMN total_chars_read INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE games ADD COLUMN last_session_chars INTEGER NOT NULL DEFAULT 0",
         },
     };
 

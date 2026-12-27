@@ -9,6 +9,8 @@ public sealed class PlaySession
     public DateTime StartUtc { get; set; }
     public DateTime? EndUtc { get; set; }
     public long DurationSeconds { get; set; }
+    public long CharsRead { get; set; }
+    public long LinesRead { get; set; }
     public DateTime LastHeartbeatUtc { get; set; }
     public SessionState State { get; set; }
     public string? ExePath { get; set; }

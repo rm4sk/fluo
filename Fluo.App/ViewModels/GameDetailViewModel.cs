@@ -293,6 +293,20 @@ public sealed class SessionRow
     public string DateText => S.StartUtc.ToLocalTime().ToString("d MMMM yyyy", Format.Ru);
     public string TimeText => S.StartUtc.ToLocalTime().ToString("HH:mm") + " – " + (S.EndUtc?.ToLocalTime().ToString("HH:mm") ?? (S.State == SessionState.Running ? "идёт" : "?"));
     public string DurationText => Format.Duration(S.DurationSeconds);
+    public string CharsText
+    {
+        get
+        {
+            if (S.CharsRead <= 0) return "";
+            var c = S.CharsRead.ToString("N0", Format.Ru) + " симв.";
+            if (S.DurationSeconds >= 30)
+            {
+                var cph = (int)Math.Round(S.CharsRead * 3600.0 / S.DurationSeconds);
+                return $"{c} · {cph.ToString("N0", Format.Ru)} симв/ч";
+            }
+            return c;
+        }
+    }
     public string StateText => S.State switch
     {
         SessionState.Running => "Идёт сейчас",
@@ -554,6 +568,12 @@ public sealed partial class GameDetailViewModel : ObservableObject
     public string PlaytimeText => Format.Duration(Game.TotalSeconds);
     public string LastPlayedText => Format.RelativeDate(Game.LastPlayedUtc);
     public string LastSessionText => Game.LastSessionSeconds > 0 ? Format.Duration(Game.LastSessionSeconds) : "—";
+    public bool HasCharsRead => Game.TotalCharsRead > 0;
+    public string TotalCharsText => Game.TotalCharsRead.ToString("N0", Format.Ru) + " симв.";
+    public bool HasReadingSpeed => Game.TotalCharsRead > 0 && Game.TotalSeconds >= 30;
+    public string ReadingSpeedText => HasReadingSpeed
+        ? $"{(int)Math.Round(Game.TotalCharsRead * 3600.0 / Game.TotalSeconds):N0} симв/ч".Replace(",", " ")
+        : "—";
     public string VndbRatingText => Game.Meta?.Rating10 is double r ? $"{r:0.00}" : "—";
     public string VndbVotesText => Game.Meta is { VoteCount: > 0 } m ? $"{m.VoteCount} голосов" : "нет данных";
     public bool HasVndb => Game.VndbId != null;
@@ -990,7 +1010,10 @@ public sealed partial class GameDetailViewModel : ObservableObject
         {
             if (Sessions.Count == 0) return "";
             var avg = Sessions.Average(s => s.S.DurationSeconds);
-            return $"{Sessions.Count} {Format.Plural(Sessions.Count, "сессия", "сессии", "сессий")} · всего {Format.Duration(Game.TotalSeconds)} · в среднем {Format.Duration((long)avg)}";
+            var baseSum = $"{Sessions.Count} {Format.Plural(Sessions.Count, "сессия", "сессии", "сессий")} · всего {Format.Duration(Game.TotalSeconds)} · в среднем {Format.Duration((long)avg)}";
+            if (Game.TotalCharsRead > 0)
+                baseSum += $" · прочитано {Game.TotalCharsRead.ToString("N0", Format.Ru)} симв.";
+            return baseSum;
         }
     }
 
@@ -1000,8 +1023,9 @@ public sealed partial class GameDetailViewModel : ObservableObject
         if (row.S.State == SessionState.Running) return;
         if (!Dialogs.Dialogs.Confirm("Удалить сессию", $"Удалить запись о сессии {row.DateText} ({row.DurationText})? Общее время игры будет пересчитано.", "Удалить", danger: true)) return;
         AppServices.Db.DeleteSession(row.S.Id);
-        var (t, l, lp) = AppServices.Db.RecalculatePlaytime(Game.Id);
+        var (t, l, lp, tc, lc) = AppServices.Db.RecalculatePlaytime(Game.Id);
         Game.TotalSeconds = t; Game.LastSessionSeconds = l; Game.LastPlayedUtc = lp;
+        Game.TotalCharsRead = tc; Game.LastSessionChars = lc;
         AppServices.Library.NotifyUpdated(Game);
         LoadSessions();
     }

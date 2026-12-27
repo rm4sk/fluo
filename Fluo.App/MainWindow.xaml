@@ -90,6 +90,67 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Кнопка «Лотерея» в шапке в том же стиле, что и «Библиотека» / «Статистика» -->
+        <Style x:Key="TopNavAction" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="13.5" Margin="0,1,6,0" VerticalAlignment="Center" Opacity="0.85"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="svc:Motion.Scale" Value=".95"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CompactTopNav}" Value="True">
+                    <Setter Property="Width" Value="36"/>
+                    <Setter Property="Height" Value="34"/>
+                    <Setter Property="Margin" Value="0,0,2,0"/>
+                    <Setter Property="VerticalAlignment" Value="Center"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="7" SnapsToDevicePixels="True">
+                                    <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="svc:Motion.Scale" Value=".95"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Компактное поле поиска в шапке: без яркой рамки в покое и с аккуратными отступами от краёв окна -->
         <Style x:Key="HeaderSearchBox" TargetType="TextBox">
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -160,10 +221,19 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch" Margin="8,0,0,0">
                     <Button Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
-                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Назад">
+                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Назад (кнопка мыши «Назад»)">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                                 <Setter Property="Content" Value="&#xE72B;"/>
+                                <Setter Property="Margin" Value="0,0,2,0"/>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}"
+                            WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Вперёд (кнопка мыши «Вперёд»)">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="Content" Value="&#xE72A;"/>
                                 <Setter Property="Margin" Value="0,0,10,0"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding CompactTopNav}" Value="True">
@@ -177,6 +247,8 @@
                                  ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Click="OnNavLibrary" x:Name="NavLib"/>
                     <RadioButton Style="{StaticResource TopNav}" Content="Статистика" Tag="&#xE9D2;" ToolTip="Статистика"
                                  ToolTipService.IsEnabled="{Binding CompactTopNav}" GroupName="top" Command="{Binding ShowStatsCommand}" x:Name="NavStats"/>
+                    <Button Style="{StaticResource TopNavAction}" Content="Лотерея" Tag="&#xE8B1;" ToolTip="Лотерея — случайная игра из библиотеки"
+                            Command="{Binding PickRandomGameCommand}" x:Name="NavLottery"/>
                 </StackPanel>
 
                 <!-- Поиск -->

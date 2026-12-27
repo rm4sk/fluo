@@ -125,6 +125,9 @@
                         <ItemsControl ItemsSource="{Binding DarkThemes}" AutomationProperties.Name="Тёмные темы"/>
                     </UniformGrid>
 
+                    <c:SettingRow Title="Язык интерфейса" Description="Выбор языка интерфейса Fluo. Применяется сразу без перезапуска.">
+                        <ComboBox Width="260" ItemsSource="{Binding AppLanguages}" DisplayMemberPath="Name" SelectedValuePath="Code" SelectedValue="{Binding AppLanguage}"/>
+                    </c:SettingRow>
                     <c:SettingRow Title="Плавные анимации" Description="Переходы между разделами, наведение на обложки и отклик кнопок.">
                         <CheckBox x:Name="AnimationsToggle" Style="{StaticResource RowSwitch}" AutomationProperties.Name="Плавные анимации"
                                   IsChecked="{Binding AnimationsEnabled, Mode=TwoWay}"/>
@@ -390,18 +393,22 @@
             <StackPanel Style="{StaticResource SecHeader}">
                 <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE916;" Style="{StaticResource SecIconText}"/></Border>
                 <StackPanel>
-                    <TextBlock Text="Учёт времени" Style="{StaticResource SecTitle}"/>
-                    <TextBlock Text="Как считается время в играх" Style="{StaticResource SecSub}"/>
+                    <TextBlock Text="Учёт времени и чтение" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Классический учёт и встроенное отслеживание чтения (аналог ExStatic)" Style="{StaticResource SecSub}"/>
                 </StackPanel>
             </StackPanel>
             <Border Style="{StaticResource SetCard}">
                 <StackPanel>
-                    <c:SettingRow Title="Учитывать время только когда окно игры активно" BorderThickness="0"
-                                  Description="Если игра свёрнута или вы переключились в другое окно (даже когда игра развёрнута на весь экран), время не идёт. Выключено — учитывается всё время работы процесса игры.">
+                    <c:SettingRow Title="Режим отслеживания времени" BorderThickness="0"
+                                  Description="Классический режим считает время по активному окну и вводу. Режим «Отслеживание чтения» считает время только пока поступают новые строки текста (встроенный аналог ExStatic — ничего дополнительно ставить не нужно).">
+                        <ComboBox Width="340" ItemsSource="{Binding PlaytimeTrackingModes}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding PlaytimeTrackingMode}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Учитывать время только когда окно игры активно"
+                                  Description="Если игра свёрнута или вы переключились в другое окно (даже когда игра развёрнута на весь экран), время не идёт. Используется в классическом режиме.">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding CountOnlyWhenForeground}"/>
                     </c:SettingRow>
                     <c:SettingRow Title="Останавливать учёт при простое"
-                                  Description="Если столько минут не было нажатий клавиш, кликов, прокрутки колесом или кнопок геймпада, время перестаёт идти, а эти минуты простоя вычитаются. Движение курсора не считается активностью. 0 — не учитывать простой.">
+                                  Description="Если столько минут не было нажатий клавиш, кликов, прокрутки колесом или кнопок геймпада, время перестаёт идти, а эти минуты простоя вычитаются. 0 — не учитывать простой.">
                         <c:NumberBox Value="{Binding IdleTimeoutMinutes}" Minimum="0" Maximum="60" Suffix="мин"/>
                     </c:SettingRow>
                     <c:SettingRow Title="Минимальная длительность сессии"
@@ -411,6 +418,103 @@
                     <c:SettingRow Title="Ожидание перезапуска процесса"
                                   Description="Многие новеллы запускаются через лаунчер или перезапускают себя. Если новый процесс игры появится в течение этого времени, сессия продолжится, а не завершится.">
                         <c:NumberBox Value="{Binding ProcessGraceSeconds}" Minimum="2" Maximum="120" Suffix="с"/>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="ВСТРОЕННОЕ ОТСЛЕЖИВАНИЕ ЧТЕНИЯ (EXSTATIC)" Style="{StaticResource CardLabel}" Margin="0,18,0,6"/>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,12,0,4"
+                               Text="Fluo сам считает прочитанные символы, строки и скорость чтения (симв/ч) без установки отдельного ExStatic. Поддерживаются буфер обмена (Textractor, LunaTranslator, Agent, OCR), подключение к texthooker WebSocket и встроенный WebSocket-сервер."/>
+                    <c:SettingRow Title="Пауза чтения без нового текста" BorderThickness="0"
+                                  Description="В режиме «Отслеживание чтения»: если новая строка не приходила столько секунд, таймер ставится на паузу, а лишнее время ожидания не засчитывается.">
+                        <c:NumberBox Value="{Binding ReadingAfkSeconds}" Minimum="10" Maximum="600" Step="5" Suffix="с"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Считать символы и в классическом режиме"
+                                  Description="Записывать прочитанные символы и скорость чтения даже когда выбран классический режим учёта времени.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ReadingTrackInClassicMode}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Перехват текста из буфера обмена"
+                                  Description="Автоматически считывает новые строки во время запущенной игры — работает сразу с Textractor, LunaTranslator, Agent и OCR без настройки.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ReadingTrackClipboard}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Исключать пробелы и знаки препинания"
+                                  Description="Как в ExStatic: считаются только буквы, цифры и иероглифы/кана.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ReadingIgnorePunctuation}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Встроенный WebSocket-сервер (совместим с ExStatic)"
+                                  Description="Слушает локальный порт (127.0.0.1) для Textractor WebSocket Sender и ExStatic-совместимых расширений.">
+                        <StackPanel Orientation="Horizontal">
+                            <c:NumberBox Value="{Binding ReadingWebSocketPort}" Minimum="1024" Maximum="65535" Width="110" Margin="0,0,12,0"
+                                         IsEnabled="{Binding ReadingTrackWebSocketServer}"/>
+                            <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ReadingTrackWebSocketServer}"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Подключаться к WebSocket (Textractor / Agent / Luna)"
+                                  Description="Встроенный клиент подключается к указанному локальному texthooker WebSocket и автоматически переподключается при его запуске.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="210" Margin="0,0,12,0" Text="{Binding ReadingWebSocketUrl, UpdateSourceTrigger=LostFocus}"
+                                     IsEnabled="{Binding ReadingTrackWebSocketClient}"/>
+                            <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding ReadingTrackWebSocketClient}"/>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <Border Style="{StaticResource NoteBox}" Margin="0,4,0,12">
+                        <TextBlock Text="{Binding ReadingStatusText}" Style="{StaticResource Hint}"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ===================== Интеграция с Discord ===================== -->
+        <StackPanel Tag="sec:discord">
+            <StackPanel Style="{StaticResource SecHeader}">
+                <Border Style="{StaticResource SecIcon}"><TextBlock Text="&#xE8BD;" Style="{StaticResource SecIconText}"/></Border>
+                <StackPanel>
+                    <TextBlock Text="Интеграция с Discord" Style="{StaticResource SecTitle}"/>
+                    <TextBlock Text="Расширенное отображение статуса (Discord Rich Presence)" Style="{StaticResource SecSub}"/>
+                </StackPanel>
+            </StackPanel>
+            <Border Style="{StaticResource SetCard}">
+                <StackPanel>
+                    <c:SettingRow Title="Включить Discord Rich Presence" BorderThickness="0"
+                                  Description="Показывает в профиле Discord, какую визуальную новеллу вы сейчас читаете, время сессии и прочитанные символы.">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordRpcEnabled}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Статус подключения" Description="{Binding DiscordStatusText}">
+                        <Button Style="{StaticResource IconTextButton}" Tag="&#xE72C;" Content="Переподключить" Command="{Binding ReconnectDiscordCommand}"
+                                IsEnabled="{Binding DiscordRpcEnabled}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Когда показывать статус" Description="Только во время запущенной визуальной новеллы или также когда Fluo открыт в библиотеке."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <ComboBox Width="280" ItemsSource="{Binding DiscordRpcModes}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding DiscordRpcMode}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Показывать название новеллы" Description="Если выключено — в Discord отображается просто «Визуальная новелла»."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordShowGameTitle}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Показывать обложку с VNDB" Description="Отображает постер текущей новеллы в статусе Discord (автоматически скрывается для 18+ при включённой приватности)."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordShowCover}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Кнопка «Открыть в VNDB»" Description="Добавляет в карточку статуса ссылку на страницу новеллы на vndb.org."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordShowVndbButton}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Показывать прочитанные символы и скорость" Description="Если включено отслеживание текста, добавляет число символов и симв/ч в статус."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordShowCharsRead}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Конфиденциальность для 18+ / NSFW" Description="Скрывает обложку, кнопку VNDB и название для новелл с откровенным контентом (по данным VNDB)."
+                                  IsEnabled="{Binding DiscordRpcEnabled}">
+                        <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordHideNsfw}"/>
+                    </c:SettingRow>
+                    <c:SettingRow Title="Discord Application ID"
+                                  Description="Создайте приложение с названием «Fluo» в Discord Developer Portal и вставьте его Application ID — обложки VNDB и иконка Fluo подтянутся автоматически.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="210" Text="{Binding DiscordClientId, UpdateSourceTrigger=LostFocus}" Margin="0,0,8,0"/>
+                            <Button Style="{StaticResource IconTextButton}" Tag="&#xE8A7;" Content="Developer Portal" Command="{Binding OpenDiscordDevPortalCommand}"/>
+                        </StackPanel>
                     </c:SettingRow>
                 </StackPanel>
             </Border>

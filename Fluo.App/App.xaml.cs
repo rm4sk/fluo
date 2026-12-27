@@ -59,6 +59,7 @@ public partial class App : Application
 
         var settings = new SettingsService();
         settings.Load();
+        LocalizationService.SetLanguage(settings.Current.Language);
         ThemeManager.ApplySettings(settings.Current);
         ThemeManager.ApplyFont(settings.Current.AppFont);
 

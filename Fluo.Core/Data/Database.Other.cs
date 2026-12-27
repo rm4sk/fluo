@@ -58,18 +58,18 @@ public sealed partial class Database
     }
 
     /// <summary>Периодическое сохранение длительности текущей сессии (защита от потери времени при сбое).</summary>
-    public void HeartbeatSession(long sessionId, long durationSeconds)
+    public void HeartbeatSession(long sessionId, long durationSeconds, long charsRead = 0, long linesRead = 0)
     {
         using var c = Open();
-        Exec(c, "UPDATE sessions SET duration_seconds=$d, last_heartbeat_utc=$h WHERE id=$id AND state=0",
-            null, ("$d", durationSeconds), ("$h", Iso(DateTime.UtcNow)), ("$id", sessionId));
+        Exec(c, "UPDATE sessions SET duration_seconds=$d, chars_read=$ch, lines_read=$ln, last_heartbeat_utc=$h WHERE id=$id AND state=0",
+            null, ("$d", durationSeconds), ("$ch", charsRead), ("$ln", linesRead), ("$h", Iso(DateTime.UtcNow)), ("$id", sessionId));
     }
 
-    public void EndSession(long sessionId, long durationSeconds, SessionState state = SessionState.Completed)
+    public void EndSession(long sessionId, long durationSeconds, SessionState state = SessionState.Completed, long charsRead = 0, long linesRead = 0)
     {
         using var c = Open();
-        Exec(c, "UPDATE sessions SET duration_seconds=$d, end_utc=$e, last_heartbeat_utc=$e, state=$st WHERE id=$id",
-            null, ("$d", durationSeconds), ("$e", Iso(DateTime.UtcNow)), ("$st", (int)state), ("$id", sessionId));
+        Exec(c, "UPDATE sessions SET duration_seconds=$d, chars_read=$ch, lines_read=$ln, end_utc=$e, last_heartbeat_utc=$e, state=$st WHERE id=$id",
+            null, ("$d", durationSeconds), ("$ch", charsRead), ("$ln", linesRead), ("$e", Iso(DateTime.UtcNow)), ("$st", (int)state), ("$id", sessionId));
     }
 
     public void DeleteSession(long sessionId)
@@ -82,9 +82,10 @@ public sealed partial class Database
     {
         Id = r.GetInt64(0), GameId = r.GetInt64(1), StartUtc = ParseDate(r.GetString(2)), EndUtc = ParseDateN(Str(r, 3)),
         DurationSeconds = r.GetInt64(4), LastHeartbeatUtc = ParseDate(r.GetString(5)), State = (SessionState)r.GetInt64(6), ExePath = Str(r, 7),
+        CharsRead = r.GetInt64(8), LinesRead = r.GetInt64(9),
     };
 
-    private const string SessionCols = "id, game_id, start_utc, end_utc, duration_seconds, last_heartbeat_utc, state, exe_path";
+    private const string SessionCols = "id, game_id, start_utc, end_utc, duration_seconds, last_heartbeat_utc, state, exe_path, chars_read, lines_read";
 
     public List<PlaySession> GetSessions(long gameId)
     {

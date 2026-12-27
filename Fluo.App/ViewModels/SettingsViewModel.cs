@@ -107,6 +107,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         new SettingsSection("translate", "\u041F\u0435\u0440\u0435\u0432\u043E\u0434 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0439", "\uF2B7"),
         new SettingsSection("launch", "Запуск игр", "\uE768"),
         new SettingsSection("time", "Учёт времени", "\uE916"),
+        new SettingsSection("discord", "Discord", "\uE8BD"),
         new SettingsSection("media", "Скриншоты", "\uE722"),
         new SettingsSection("overlay", "Оверлей", "\uE81E"),
         new SettingsSection("upscaler", "Upscaler", "\uE740"),
@@ -119,6 +120,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel()
     {
         AppServices.Runtime.AlgorithmOptions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(UnavailableAlgorithmsCount));
+        AppServices.Reading.StatusChanged += () => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(ReadingStatusText)));
+        AppServices.Discord.StatusChanged += () => Application.Current?.Dispatcher.BeginInvoke(() => OnPropertyChanged(nameof(DiscordStatusText)));
     }
 
     // ======================= Сохранение =======================
@@ -195,6 +198,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var v = string.Equals(value, "GoogleSans", StringComparison.OrdinalIgnoreCase) ? "GoogleSans" : "System";
             if (Set(AppFont, v, s => s.AppFont = v)) ThemeManager.ApplyFont(v);
+        }
+    }
+
+    public IReadOnlyList<LanguageOption> AppLanguages => LocalizationService.Languages;
+
+    public string AppLanguage
+    {
+        get => LocalizationService.Normalize(S.Language);
+        set
+        {
+            var v = LocalizationService.Normalize(value);
+            if (Set(AppLanguage, v, s => s.Language = v))
+            {
+                SaveNow();
+                LocalizationService.SetLanguage(v);
+            }
         }
     }
 
@@ -581,11 +600,71 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand] private void ResetNtleas() => SetToolPath(s => s.NtleasPath = null);
     [RelayCommand] private void RecheckLocaleTools() => RefreshLocaleTools();
 
-    // ======================= Учёт времени =======================
+    // ======================= Учёт времени и отслеживание чтения =======================
+    public IReadOnlyList<Opt<string>> PlaytimeTrackingModes { get; } = new[]
+    {
+        new Opt<string>("Classic", "Классическое отслеживание (процесс и ввод)"),
+        new Opt<string>("Reading", "Отслеживание чтения — встроенный ExStatic (по потоку текста)"),
+    };
+
+    public string PlaytimeTrackingMode
+    {
+        get => S.PlaytimeTrackingMode.Equals("Reading", StringComparison.OrdinalIgnoreCase) ? "Reading" : "Classic";
+        set
+        {
+            var v = value == "Reading" ? "Reading" : "Classic";
+            if (Set(PlaytimeTrackingMode, v, s => s.PlaytimeTrackingMode = v))
+            {
+                OnPropertyChanged(nameof(IsReadingTrackingMode));
+                OnPropertyChanged(nameof(ReadingStatusText));
+            }
+        }
+    }
+    public bool IsReadingTrackingMode => PlaytimeTrackingMode == "Reading";
     public bool CountOnlyWhenForeground { get => S.CountOnlyWhenForeground; set => Set(S.CountOnlyWhenForeground, value, s => s.CountOnlyWhenForeground = value); }
     public int IdleTimeoutMinutes { get => S.IdleTimeoutMinutes; set => Set(S.IdleTimeoutMinutes, Math.Clamp(value, 0, 60), s => s.IdleTimeoutMinutes = Math.Clamp(value, 0, 60)); }
     public int MinSessionSeconds { get => S.MinSessionSeconds; set => Set(S.MinSessionSeconds, Math.Clamp(value, 0, 600), s => s.MinSessionSeconds = Math.Clamp(value, 0, 600)); }
     public int ProcessGraceSeconds { get => S.ProcessGraceSeconds; set => Set(S.ProcessGraceSeconds, Math.Clamp(value, 2, 120), s => s.ProcessGraceSeconds = Math.Clamp(value, 2, 120)); }
+    public int ReadingAfkSeconds { get => S.ReadingAfkSeconds; set => Set(S.ReadingAfkSeconds, Math.Clamp(value, 10, 600), s => s.ReadingAfkSeconds = Math.Clamp(value, 10, 600)); }
+    public bool ReadingTrackInClassicMode { get => S.ReadingTrackInClassicMode; set { if (Set(S.ReadingTrackInClassicMode, value, s => s.ReadingTrackInClassicMode = value)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public bool ReadingTrackClipboard { get => S.ReadingTrackClipboard; set { if (Set(S.ReadingTrackClipboard, value, s => s.ReadingTrackClipboard = value)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public bool ReadingIgnorePunctuation { get => S.ReadingIgnorePunctuation; set => Set(S.ReadingIgnorePunctuation, value, s => s.ReadingIgnorePunctuation = value); }
+    public bool ReadingTrackWebSocketServer { get => S.ReadingTrackWebSocketServer; set { if (Set(S.ReadingTrackWebSocketServer, value, s => s.ReadingTrackWebSocketServer = value)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public int ReadingWebSocketPort { get => S.ReadingWebSocketPort; set { var v = Math.Clamp(value, 1024, 65535); if (Set(S.ReadingWebSocketPort, v, s => s.ReadingWebSocketPort = v)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public bool ReadingTrackWebSocketClient { get => S.ReadingTrackWebSocketClient; set { if (Set(S.ReadingTrackWebSocketClient, value, s => s.ReadingTrackWebSocketClient = value)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public string ReadingWebSocketUrl { get => S.ReadingWebSocketUrl; set { var v = string.IsNullOrWhiteSpace(value) ? "ws://127.0.0.1:6677" : value.Trim(); if (Set(S.ReadingWebSocketUrl, v, s => s.ReadingWebSocketUrl = v)) OnPropertyChanged(nameof(ReadingStatusText)); } }
+    public string ReadingStatusText => AppServices.Reading.BuildStatusSummary();
+
+    // ======================= Интеграция с Discord =======================
+    public IReadOnlyList<Opt<string>> DiscordRpcModes { get; } = new[]
+    {
+        new Opt<string>("InGame", "Только во время игры"),
+        new Opt<string>("All", "Всегда (в библиотеке и во время игры)"),
+    };
+    public bool DiscordRpcEnabled { get => S.DiscordRpcEnabled; set { if (Set(S.DiscordRpcEnabled, value, s => s.DiscordRpcEnabled = value)) { SaveNow(); AppServices.Discord.RefreshNow(); } } }
+    public string DiscordRpcMode
+    {
+        get => S.DiscordRpcMode.Equals("All", StringComparison.OrdinalIgnoreCase) ? "All" : "InGame";
+        set { var v = value == "All" ? "All" : "InGame"; if (Set(DiscordRpcMode, v, s => s.DiscordRpcMode = v)) { SaveNow(); AppServices.Discord.RefreshNow(); } }
+    }
+    public bool DiscordShowGameTitle { get => S.DiscordShowGameTitle; set { if (Set(S.DiscordShowGameTitle, value, s => s.DiscordShowGameTitle = value)) AppServices.Discord.RefreshNow(); } }
+    public bool DiscordShowCover { get => S.DiscordShowCover; set { if (Set(S.DiscordShowCover, value, s => s.DiscordShowCover = value)) AppServices.Discord.RefreshNow(); } }
+    public bool DiscordShowVndbButton { get => S.DiscordShowVndbButton; set { if (Set(S.DiscordShowVndbButton, value, s => s.DiscordShowVndbButton = value)) AppServices.Discord.RefreshNow(); } }
+    public bool DiscordShowCharsRead { get => S.DiscordShowCharsRead; set { if (Set(S.DiscordShowCharsRead, value, s => s.DiscordShowCharsRead = value)) AppServices.Discord.RefreshNow(); } }
+    public bool DiscordHideNsfw { get => S.DiscordHideNsfw; set { if (Set(S.DiscordHideNsfw, value, s => s.DiscordHideNsfw = value)) AppServices.Discord.RefreshNow(); } }
+    public string DiscordClientId
+    {
+        get => S.DiscordClientId ?? "";
+        set
+        {
+            var v = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (Set(S.DiscordClientId, v, s => s.DiscordClientId = v)) { SaveNow(); AppServices.Discord.RefreshNow(); }
+        }
+    }
+    public string DiscordStatusText => AppServices.Discord.StatusText;
+
+    [RelayCommand] private void ReconnectDiscord() => AppServices.Discord.RefreshNow();
+    [RelayCommand] private void OpenDiscordDevPortal() => Shell.OpenUrl("https://discord.com/developers/applications");
 
     // ======================= Скриншоты и изображения =======================
     public IReadOnlyList<Opt<string>> ScreenshotFormats { get; } = new[]

@@ -42,6 +42,7 @@ public partial class OverlayWindow : Window
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) }; // часто — чтобы панель отзывчиво появлялась и скрывалась
         _timer.Tick += (_, _) => Tick();
         SourceInitialized += OnSourceInitialized;
+        SourceInitialized += (_, _) => UiLocalizer.Attach(this);
         ModeBox.ItemsSource = UpscaleAlgorithms.ScaleModes.Select(m => new ModeItem(m.Id, m.Name)).ToList();
         UpdateTexts();
         Bar.Opacity = st.OverlayOpacity;

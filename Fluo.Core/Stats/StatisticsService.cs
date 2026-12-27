@@ -17,6 +17,9 @@ public sealed class LibraryStatistics
     public int RatedGames { get; init; }
     public int LinkedToVndb { get; init; }
     public int ScreenshotsCount { get; init; }
+    public long TotalCharsRead { get; init; }
+    public long TotalLinesRead { get; init; }
+    public int AverageCharsPerHour { get; init; }
     public List<CountItem> ByStatus { get; init; } = new();
     public List<CountItem> TopGenres { get; init; } = new();
     public List<CountItem> GenreHours { get; init; } = new();
@@ -86,6 +89,10 @@ public static class StatisticsService
             sessions.Where(s => ((int)s.StartUtc.ToLocalTime().DayOfWeek + 6) % 7 == idx).Sum(s => s.DurationSeconds) / 3600.0, 1))).ToList();
 
         var rated = games.Where(g => g.UserRating.HasValue).ToList();
+        long totalChars = sessions.Sum(s => s.CharsRead);
+        long totalLines = sessions.Sum(s => s.LinesRead);
+        long charsSecs = sessions.Where(s => s.CharsRead > 0 && s.DurationSeconds > 0).Sum(s => s.DurationSeconds);
+        int avgCph = charsSecs >= 30 ? (int)Math.Round(totalChars * 3600.0 / charsSecs) : 0;
         return new LibraryStatistics
         {
             TotalGames = games.Count,
@@ -98,6 +105,9 @@ public static class StatisticsService
             RatedGames = rated.Count,
             LinkedToVndb = games.Count(g => g.VndbId != null),
             ScreenshotsCount = shots,
+            TotalCharsRead = totalChars,
+            TotalLinesRead = totalLines,
+            AverageCharsPerHour = avgCph,
             ByStatus = Enum.GetValues<GameStatus>().Select(s => new CountItem(StatusName(s), games.Count(g => g.Status == s))).ToList(),
             TopGenres = genreCount.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).Take(topGenres).Select(kv => new CountItem(kv.Key, kv.Value)).ToList(),
             GenreHours = genreHours.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).Take(topGenres).Select(kv => new CountItem(kv.Key, Math.Round(kv.Value, 1))).ToList(),

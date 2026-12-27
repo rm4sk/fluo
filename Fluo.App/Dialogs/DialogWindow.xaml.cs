@@ -14,7 +14,11 @@ public partial class DialogWindow : Window
     public DialogWindow()
     {
         InitializeComponent();
-        SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
+        SourceInitialized += (_, _) =>
+        {
+            ThemeManager.ApplyTitleBar(this);
+            UiLocalizer.Attach(this);
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { Result = -1; Close(); }

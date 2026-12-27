@@ -11,6 +11,7 @@ namespace Fluo.App;
 public partial class MainWindow : Window
 {
     public MainViewModel ViewModel { get; }
+    private readonly ClipboardMonitor _clipboardMonitor = new();
 
     public MainWindow()
     {
@@ -23,7 +24,14 @@ public partial class MainWindow : Window
         Height = Math.Max(MinHeight, s.WindowHeight);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (s.WindowMaximized) WindowState = WindowState.Maximized;
-        SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
+        SourceInitialized += (_, _) =>
+        {
+            ThemeManager.ApplyTitleBar(this);
+            _clipboardMonitor.Attach(this);
+            UiLocalizer.Attach(this);
+            if (System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle) is { } hs)
+                hs.AddHook(OnWndProc);
+        };
         StateChanged += (_, _) =>
         {
             MaxBtn.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
@@ -35,7 +43,9 @@ public partial class MainWindow : Window
         UpdateStatusRight();
         AppServices.Library.GamesChanged += () => Dispatcher.BeginInvoke(UpdateStatusRight);
         AppServices.Library.GameUpdated += _ => Dispatcher.BeginInvoke(UpdateStatusRight);
+        LocalizationService.LanguageChanged += () => Dispatcher.BeginInvoke(UpdateStatusRight);
         PreviewKeyDown += OnPreviewKey;
+        PreviewMouseDown += OnPreviewMouseDown;
 #if DEBUG
         StartTestHook();
 #endif
@@ -127,8 +137,41 @@ public partial class MainWindow : Window
     private void OnPreviewKey(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
-        else if (e.Key == Key.Back && Keyboard.Modifiers == ModifierKeys.Alt || e.Key == Key.BrowserBack) { ViewModel.GoBackCommand.Execute(null); e.Handled = true; }
+        else if ((e.Key == Key.Back || e.Key == Key.Left) && Keyboard.Modifiers == ModifierKeys.Alt || e.Key == Key.BrowserBack)
+        {
+            if (ViewModel.CanGoBack) { ViewModel.GoBackCommand.Execute(null); e.Handled = true; }
+        }
+        else if (e.Key == Key.Right && Keyboard.Modifiers == ModifierKeys.Alt || e.Key == Key.BrowserForward)
+        {
+            if (ViewModel.CanGoForward) { ViewModel.GoForwardCommand.Execute(null); e.Handled = true; }
+        }
         else if (e.Key == Key.F5) { ViewModel.ScanCommand.Execute(null); e.Handled = true; }
+    }
+
+    private IntPtr OnWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // WM_APPCOMMAND: поддержка аппаратных и драйверных кнопок мыши/клавиатуры «Назад» и «Вперёд»
+        if (msg == 0x0319)
+        {
+            int cmd = (int)((lParam.ToInt64() >> 16) & 0xFFFF);
+            if (cmd == 1 && ViewModel.CanGoBack) { ViewModel.GoBackCommand.Execute(null); handled = true; }
+            else if (cmd == 2 && ViewModel.CanGoForward) { ViewModel.GoForwardCommand.Execute(null); handled = true; }
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.XButton1)
+        {
+            if (ViewModel.CanGoBack) ViewModel.GoBackCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.ChangedButton == MouseButton.XButton2)
+        {
+            if (ViewModel.CanGoForward) ViewModel.GoForwardCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void OnNavLibrary(object sender, RoutedEventArgs e) => ViewModel.GoHome();
@@ -265,6 +308,7 @@ public partial class MainWindow : Window
             s.WindowMaximized = WindowState == WindowState.Maximized;
             if (WindowState == WindowState.Normal) { s.WindowWidth = ActualWidth; s.WindowHeight = ActualHeight; }
         });
+        _clipboardMonitor.Dispose();
         base.OnClosing(e);
     }
 }
