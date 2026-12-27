@@ -509,8 +509,8 @@
                                   IsEnabled="{Binding DiscordRpcEnabled}">
                         <CheckBox Style="{StaticResource RowSwitch}" IsChecked="{Binding DiscordHideNsfw}"/>
                     </c:SettingRow>
-                    <c:SettingRow Title="Discord Application ID"
-                                  Description="Создайте приложение с названием «Fluo» в Discord Developer Portal и вставьте его Application ID — обложки VNDB и иконка Fluo подтянутся автоматически.">
+                    <c:SettingRow Title="Свой Discord Application ID (необязательно)"
+                                  Description="По умолчанию используется встроенное приложение Fluo — ничего вводить не нужно. Поле нужно только если вы хотите подключить своё приложение из Discord Developer Portal.">
                         <StackPanel Orientation="Horizontal">
                             <TextBox Width="210" Text="{Binding DiscordClientId, UpdateSourceTrigger=LostFocus}" Margin="0,0,8,0"/>
                             <Button Style="{StaticResource IconTextButton}" Tag="&#xE8A7;" Content="Developer Portal" Command="{Binding OpenDiscordDevPortalCommand}"/>

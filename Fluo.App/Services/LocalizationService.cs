@@ -533,6 +533,8 @@ public static class LocalizationService
         ("Кнопка «Открыть в VNDB»", "\"Open on VNDB\" button"),
         ("Показывать прочитанные символы и скорость", "Show characters read & speed"),
         ("Конфиденциальность для 18+ / NSFW", "18+ / NSFW privacy mode"),
+        ("Свой Discord Application ID (необязательно)", "Custom Discord Application ID (optional)"),
+        ("По умолчанию используется встроенное приложение Fluo — ничего вводить не нужно. Поле нужно только если вы хотите подключить своё приложение из Discord Developer Portal.", "Uses the built-in Fluo Discord app by default — no setup needed. Only enter an ID if you want to use your own Discord Developer Portal app."),
         ("Укажите Discord Application ID в настройках ниже", "Enter a Discord Application ID in settings below"),
         ("Discord не запущен", "Discord is not running"),
         ("Скриншоты и изображения", "Screenshots & Images"),

@@ -12,9 +12,9 @@ namespace Fluo.Core.Discord;
 public sealed class DiscordPresenceService : IDisposable
 {
     /// <summary>
-    /// Встроенный Discord Application ID для Fluo (можно задать при сборке или указать свой в Настройках → Интеграция с Discord).
+    /// Встроенный Discord Application ID для Fluo (можно переопределить в Настройках → Discord).
     /// </summary>
-    public const string DefaultClientId = "";
+    public const string DefaultClientId = "1586829481941925930";
 
     private const string FluoIconUrl = "https://raw.githubusercontent.com/rm4sk/fluo/main/Fluo.App/Assets/fluo.png";
     private static readonly CultureInfo Ru = new("ru-RU");

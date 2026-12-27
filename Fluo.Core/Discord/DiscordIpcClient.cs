@@ -115,10 +115,8 @@ public sealed class DiscordIpcClient : IDisposable
                 NamedPipeClientStream? pipe = null;
                 try
                 {
-                    pipe = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.None);
+                    pipe = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
                     pipe.Connect(timeoutMs);
-                    pipe.ReadTimeout = 2500;
-                    pipe.WriteTimeout = 2500;
 
                     var handshake = JsonSerializer.Serialize(new { v = 1, client_id = clientId.Trim() });
                     WriteFrame(pipe, OpHandshake, handshake);
@@ -231,8 +229,9 @@ public sealed class DiscordIpcClient : IDisposable
         BinaryPrimitives.WriteInt32LittleEndian(buf.AsSpan(0, 4), opcode);
         BinaryPrimitives.WriteInt32LittleEndian(buf.AsSpan(4, 4), body.Length);
         Buffer.BlockCopy(body, 0, buf, 8, body.Length);
-        stream.Write(buf, 0, buf.Length);
-        stream.Flush();
+        using var cts = new CancellationTokenSource(3000);
+        stream.WriteAsync(buf, 0, buf.Length, cts.Token).GetAwaiter().GetResult();
+        stream.FlushAsync(cts.Token).GetAwaiter().GetResult();
     }
 
     private static (int opcode, string json) ReadFrame(Stream stream)
@@ -251,9 +250,10 @@ public sealed class DiscordIpcClient : IDisposable
     private static void ReadExact(Stream stream, byte[] buffer, int count)
     {
         int read = 0;
+        using var cts = new CancellationTokenSource(3000);
         while (read < count)
         {
-            int n = stream.Read(buffer, read, count - read);
+            int n = stream.ReadAsync(buffer, read, count - read, cts.Token).GetAwaiter().GetResult();
             if (n <= 0) throw new EndOfStreamException("Discord IPC pipe closed");
             read += n;
         }
