@@ -16,8 +16,16 @@
     <td width="50%"><img src="docs/screenshots/stats.jpg" alt="Статистика"></td>
   </tr>
   <tr>
-    <td align="center">Страница игры: время, оценка, статус, описание и теги VNDB, запуск через Steam</td>
-    <td align="center">Статистика: часы по месяцам, жанры, пройденные игры</td>
+    <td align="center">Страница игры: время, оценка, статус, описание, персонажи и теги VNDB, запуск через Steam</td>
+    <td align="center">Статистика: часы по месяцам, жанры, пройденные игры и место на диске</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/characters.jpg" alt="Персонажи из VNDB"></td>
+    <td width="50%"><img src="docs/screenshots/themes.jpg" alt="Галерея тем оформления"></td>
+  </tr>
+  <tr>
+    <td align="center">Вкладка «Персонажи» в стиле VNDB: портреты, характеристики, черты и скрытие спойлеров</td>
+    <td align="center">Галерея из 12 тем оформления, плавные анимации, шрифт Google Sans и настройка интерфейса</td>
   </tr>
 </table>
 
@@ -56,7 +64,7 @@ src/
     Views/, ViewModels/ — библиотека, страница игры, статистика, настройки
     Overlay/            — плавающий оверлей поверх игры
     Services/           — координатор запущенных игр, горячие клавиши, скриншоты, уведомления, профили
-    Controls/, Dialogs/, Themes/ (тёмная/светлая)
+    Controls/, Dialogs/, Themes/ (12 палитр)
   Fluo.Upscaler/        — процесс масштабирования (захват, D3D11-конвейер эффектов, курсор, окно вывода)
   docs/                 — инструкция, протокол IPC, лицензии
   installer/Fluo.iss    — установщик Inno Setup
