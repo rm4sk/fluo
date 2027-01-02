@@ -101,6 +101,15 @@ jobs:
             throw 'Official Fluo-1.7.1-Setup.exe hash mismatch'
           }
 
+          function Test-DatHasTaskkill([string]$Path) {
+            $lat = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($Path))
+            foreach ($enc in [Text.Encoding]::UTF8, [Text.Encoding]::Unicode) {
+              $pat = [Text.Encoding]::Latin1.GetString($enc.GetBytes('taskkill'))
+              if ($lat.Contains($pat, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+            }
+            return $false
+          }
+
           $appId = '{6F3C2A51-8E4B-4C1D-9B2A-F1E0C0D4A7B3}_is1'
           $profileDir = Join-Path $env:LOCALAPPDATA 'Fluo'
           New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
@@ -126,8 +135,7 @@ jobs:
             if (!(Test-Path $regPath)) { throw "Missing 1.7.1 Uninstall key ($scope)" }
             $appDir = (Get-ItemProperty $regPath).InstallLocation.TrimEnd('\')
             if (!(Test-Path -LiteralPath (Join-Path $appDir 'coreclr.dll'))) { throw 'Expected 1.7.1 coreclr.dll' }
-            $dat171 = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $appDir 'unins000.dat')))
-            if ($dat171 -notmatch 'taskkill') { throw 'Expected legacy taskkill in 1.7.1 unins000.dat' }
+            if (!(Test-DatHasTaskkill (Join-Path $appDir 'unins000.dat'))) { throw 'Expected legacy taskkill in 1.7.1 unins000.dat' }
 
             $userNote = Join-Path $appDir 'user-note.txt'
             [IO.File]::WriteAllText($userNote, 'keep-user')
@@ -144,8 +152,7 @@ jobs:
             if (!(Test-Path -LiteralPath (Join-Path $menuDir 'Fluo.lnk'))) { throw 'Missing Fluo.lnk Start Menu shortcut' }
             if (Test-Path -LiteralPath (Join-Path $menuDir 'Fluo — инструкция.lnk')) { throw 'Legacy guide shortcut survived' }
             if (Test-Path -LiteralPath (Join-Path $appDir 'unins001.dat')) { throw 'Expected unins000.dat overwrite, not unins001.dat' }
-            $datNew = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $appDir 'unins000.dat')))
-            if ($datNew -match 'taskkill') { throw 'Inherited taskkill in unins000.dat' }
+            if (Test-DatHasTaskkill (Join-Path $appDir 'unins000.dat')) { throw 'Inherited taskkill in unins000.dat' }
             if ([IO.File]::ReadAllText($userNote) -cne 'keep-user') { throw 'User file changed during upgrade' }
             if ([IO.File]::ReadAllText($marker) -cne 'keep-profile') { throw 'Profile changed during upgrade' }
 

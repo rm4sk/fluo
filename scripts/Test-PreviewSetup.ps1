@@ -86,10 +86,12 @@ if ($package.Stable) {
         throw 'Expected UninstallLogMode=overwrite to replace unins000.dat rather than creating unins001.dat'
     }
     $journal=Join-Path $target 'unins000.dat'
-    $journalBytes=[IO.File]::ReadAllBytes($journal)
-    $journalAscii=[Text.Encoding]::Latin1.GetString($journalBytes)
-    if ($journalAscii -match 'taskkill') {
-        throw 'Uninstall log must not contain taskkill'
+    $journalAscii=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($journal))
+    foreach ($enc in [Text.Encoding]::UTF8,[Text.Encoding]::Unicode) {
+        $pat=[Text.Encoding]::Latin1.GetString($enc.GetBytes('taskkill'))
+        if ($journalAscii.Contains($pat,[StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Uninstall log must not contain taskkill'
+        }
     }
 
     # Refuse uninstall while Upscaler binary is locked.
