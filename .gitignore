@@ -1,4 +1,7 @@
 # Build output
+/target/
+/crates/desktop/gen/
+node_modules/
 bin/
 obj/
 publish/

@@ -1,0 +1,164 @@
+[
+  [
+    "FSR — универсальный",
+    {
+      "Algorithm": "fsr",
+      "Sharpness": 0.3,
+      "ScaleMode": "fit",
+      "TargetWidth": 0,
+      "TargetHeight": 0,
+      "CaptureMethod": "auto",
+      "DrawCursor": true,
+      "CursorCapture": true,
+      "AdjustCursorSpeed": true,
+      "VSync": true,
+      "AutoStart": false,
+      "OverlayPosition": "TopCenter",
+      "OverlayX": -1,
+      "OverlayY": -1,
+      "OverlayOpacity": 0.85,
+      "OverlayScale": 1,
+      "UseCustomHotkeys": false,
+      "Hotkeys": {
+        "ToggleUpscale": {
+          "Modifiers": 3,
+          "Key": 85,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "ToggleOverlay": {
+          "Modifiers": 3,
+          "Key": 79,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "MinimizeGame": {
+          "Modifiers": 3,
+          "Key": 77,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "RestoreGame": {
+          "Modifiers": 3,
+          "Key": 71,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "Screenshot": {
+          "Modifiers": 3,
+          "Key": 83,
+          "Enabled": true,
+          "IsEmpty": false
+        }
+      }
+    }
+  ],
+  [
+    "Anime4K — аниме-графика",
+    {
+      "Algorithm": "anime4k_m",
+      "Sharpness": 0.3,
+      "ScaleMode": "fit",
+      "TargetWidth": 0,
+      "TargetHeight": 0,
+      "CaptureMethod": "auto",
+      "DrawCursor": true,
+      "CursorCapture": true,
+      "AdjustCursorSpeed": true,
+      "VSync": true,
+      "AutoStart": false,
+      "OverlayPosition": "TopCenter",
+      "OverlayX": -1,
+      "OverlayY": -1,
+      "OverlayOpacity": 0.85,
+      "OverlayScale": 1,
+      "UseCustomHotkeys": false,
+      "Hotkeys": {
+        "ToggleUpscale": {
+          "Modifiers": 3,
+          "Key": 85,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "ToggleOverlay": {
+          "Modifiers": 3,
+          "Key": 79,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "MinimizeGame": {
+          "Modifiers": 3,
+          "Key": 77,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "RestoreGame": {
+          "Modifiers": 3,
+          "Key": 71,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "Screenshot": {
+          "Modifiers": 3,
+          "Key": 83,
+          "Enabled": true,
+          "IsEmpty": false
+        }
+      }
+    }
+  ],
+  [
+    "Lanczos — обычное увеличение",
+    {
+      "Algorithm": "lanczos",
+      "Sharpness": 0.3,
+      "ScaleMode": "fit",
+      "TargetWidth": 0,
+      "TargetHeight": 0,
+      "CaptureMethod": "auto",
+      "DrawCursor": true,
+      "CursorCapture": true,
+      "AdjustCursorSpeed": true,
+      "VSync": true,
+      "AutoStart": false,
+      "OverlayPosition": "TopCenter",
+      "OverlayX": -1,
+      "OverlayY": -1,
+      "OverlayOpacity": 0.85,
+      "OverlayScale": 1,
+      "UseCustomHotkeys": false,
+      "Hotkeys": {
+        "ToggleUpscale": {
+          "Modifiers": 3,
+          "Key": 85,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "ToggleOverlay": {
+          "Modifiers": 3,
+          "Key": 79,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "MinimizeGame": {
+          "Modifiers": 3,
+          "Key": 77,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "RestoreGame": {
+          "Modifiers": 3,
+          "Key": 71,
+          "Enabled": true,
+          "IsEmpty": false
+        },
+        "Screenshot": {
+          "Modifiers": 3,
+          "Key": 83,
+          "Enabled": true,
+          "IsEmpty": false
+        }
+      }
+    }
+  ]
+]

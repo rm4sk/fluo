@@ -1,0 +1,3 @@
+ALTER TABLE games ADD COLUMN steam_app_id INTEGER;
+
+ALTER TABLE games ADD COLUMN launch_via_steam INTEGER NOT NULL DEFAULT 1;

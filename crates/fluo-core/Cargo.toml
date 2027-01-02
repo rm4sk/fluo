@@ -1,0 +1,23 @@
+[package]
+name = "fluo-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.44", features = ["backup", "bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+thiserror = "2"
+tempfile = "3"
+sha2 = "0.11"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+time = { version = "0.3", features = ["formatting","parsing"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+regex = "1"
+strsim = "0.11"
+unicode-normalization = "0.1"
+quick-xml = { version = "0.42", features = ["serialize","escape-html"] }
+uuid = "1"
+fs2 = "0.4.3"
