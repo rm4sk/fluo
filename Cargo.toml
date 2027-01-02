@@ -3,7 +3,7 @@ members = ["crates/fluo-core", "crates/desktop", "crates/fluo-upscale", "crates/
 resolver = "3"
 
 [workspace.package]
-version = "1.7.1-dev.79"
+version = "1.7.1-dev.80"
 edition = "2024"
 license = "MIT"
 publish = false

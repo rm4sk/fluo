@@ -249,7 +249,8 @@ impl Panel {
                     DeleteObject(rgn);
                 }
             }
-            if self.bounds != next || !self.showing {
+            let buried = scene.scaling && !GetWindow(self.h, GW_HWNDPREV).is_null();
+            if self.bounds != next || !self.showing || buried {
                 SetWindowPos(
                     self.h,
                     HWND_TOPMOST,
@@ -638,6 +639,61 @@ mod tests {
             }
             drop(panel);
             assert_eq!(IsWindow(h), 0);
+        }
+    }
+    #[test]
+    fn overlay_rises_above_competing_topmost_window_while_scaling() {
+        let mut panel = Panel::new().unwrap();
+        let scene = Scene {
+            scaling: true,
+            ..Scene::default()
+        };
+        panel.paint(scene.clone(), -30000, -30000, 255);
+        // SAFETY: hidden offscreen topmost STATIC window owned by this test thread,
+        // simulating the upscaler popup showing after Event::Started.
+        let rival = unsafe {
+            CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                w!("STATIC"),
+                w!("Fluo Upscaler Rival"),
+                WS_POPUP,
+                -30000,
+                -30000,
+                64,
+                64,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null(),
+            )
+        };
+        assert!(!rival.is_null());
+        unsafe {
+            SetWindowPos(
+                rival,
+                HWND_TOPMOST,
+                -30000,
+                -30000,
+                64,
+                64,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+            // Repaint with identical bounds while scaling is active; overlay must reclaim top Z-order.
+            panel.paint(scene, -30000, -30000, 255);
+            let mut cursor = GetWindow(panel.h, GW_HWNDNEXT);
+            let mut above_rival = false;
+            while !cursor.is_null() {
+                if cursor == rival {
+                    above_rival = true;
+                    break;
+                }
+                cursor = GetWindow(cursor, GW_HWNDNEXT);
+            }
+            DestroyWindow(rival);
+            assert!(
+                above_rival,
+                "overlay stayed buried beneath topmost upscaler window"
+            );
         }
     }
     #[test]

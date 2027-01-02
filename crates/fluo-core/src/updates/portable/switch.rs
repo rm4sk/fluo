@@ -197,7 +197,14 @@ impl Original {
                 local_directory(source.parent().ok_or(MISMATCH)?)?;
                 expected.verify(&source)?;
                 let dest = app.join(name);
-                local_directory(dest.parent().ok_or(MISMATCH)?)?;
+                let parent = dest.parent().ok_or(MISMATCH)?;
+                match fs::symlink_metadata(parent) {
+                    Ok(_) => local_directory(parent)?,
+                    Err(e) if e.kind() == io::ErrorKind::NotFound && parent != app => {
+                        return Ok(false);
+                    }
+                    Err(e) => return Err(e.into()),
+                }
                 match fingerprint(&dest)? {
                     None => Ok(false),
                     Some(found) if found == *expected => Ok(true),
@@ -313,11 +320,19 @@ impl Original {
         for (i, ((name, fp), exists)) in self.runtime.iter().zip(present).enumerate() {
             if exists != desired {
                 let dest = app.join(name);
+                let parent = dest.parent().ok_or(MISMATCH)?;
+                if desired && parent != app {
+                    ensure_local_subdir(app, parent)?;
+                }
                 let source = self.folder.path().join(name);
                 let wanted = desired.then_some(*fp);
                 replace(&dest, &source, wanted, exists.then_some(*fp))?;
                 if fingerprint(&dest)? != wanted {
                     return Err(MISMATCH);
+                }
+                // Remove now-empty legacy .NET locale folders; non-empty folders stay intact.
+                if !desired {
+                    prune_empty_subdirs(app, parent);
                 }
             }
             checkpoint(i + 1)?;
@@ -348,6 +363,37 @@ impl Original {
         }
         fs::rename(parked, exe)?;
         Ok(())
+    }
+}
+
+fn ensure_local_subdir(app: &Path, dir: &Path) -> Result<()> {
+    let rel = dir.strip_prefix(app).map_err(|_| MISMATCH)?;
+    let mut current = app.to_path_buf();
+    for part in rel.components() {
+        current.push(part);
+        match fs::symlink_metadata(&current) {
+            Ok(_) => local_directory(&current)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                fs::create_dir(&current)?;
+                local_directory(&current)?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+
+fn prune_empty_subdirs(app: &Path, dir: &Path) {
+    let upscaler = app.join("Upscaler");
+    let mut current = dir;
+    while current != app && current != upscaler {
+        if fs::remove_dir(current).is_err() {
+            break;
+        }
+        let Some(parent) = current.parent() else {
+            break;
+        };
+        current = parent;
     }
 }
 

@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "fluo"
-version = "1.7.1-dev.79"
+version = "1.7.1-dev.80"
 dependencies = [
  "fluo-core",
  "fluo-upscale",
@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "fluo-core"
-version = "1.7.1-dev.79"
+version = "1.7.1-dev.80"
 dependencies = [
  "fs2",
  "image",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "fluo-upscale"
-version = "1.7.1-dev.79"
+version = "1.7.1-dev.80"
 dependencies = [
  "serde",
  "serde_json",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "fluo-upscaler"
-version = "1.7.1-dev.79"
+version = "1.7.1-dev.80"
 dependencies = [
  "fluo-upscale",
  "image",

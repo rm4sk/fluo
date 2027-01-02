@@ -410,3 +410,73 @@ fn rejects_junction_even_if_every_file_matches() {
     );
     fs::remove_dir(app.join("Upscaler")).unwrap();
 }
+
+#[test]
+fn runtime_locale_subdirs_are_pruned_on_upgrade_restored_on_rollback_and_keep_user_files() {
+    let mut lab = Lab::new();
+    let app = lab.dir.path();
+    let ru = app.join("ru");
+    let ja = app.join("ja");
+    fs::create_dir(&ru).unwrap();
+    fs::create_dir(&ja).unwrap();
+    fs::create_dir(lab.legacy.folder.path().join("ru")).unwrap();
+    fs::create_dir(lab.legacy.folder.path().join("ja")).unwrap();
+    for name in ["ru/Fluo.resources.dll", "ja/Fluo.resources.dll"] {
+        fs::write(app.join(name), b"original").unwrap();
+        fs::write(lab.legacy.folder.path().join(name), b"original").unwrap();
+        lab.legacy
+            .runtime
+            .push((name.into(), fingerprint(b"original")));
+    }
+    // User placed a custom note inside ru/, while ja/ contains only legacy runtime files.
+    fs::write(ru.join("custom.txt"), b"keep").unwrap();
+
+    lab.change(Target::Update).unwrap();
+    lab.check(Target::Update);
+    assert!(
+        !ja.exists(),
+        "empty legacy locale directory should be removed"
+    );
+    assert!(
+        ru.is_dir(),
+        "locale directory with user file must be preserved"
+    );
+    assert_eq!(fs::read(ru.join("custom.txt")).unwrap(), b"keep");
+
+    lab.change(Target::Original).unwrap();
+    lab.check(Target::Original);
+    assert_eq!(
+        fs::read(ja.join("Fluo.resources.dll")).unwrap(),
+        b"original"
+    );
+    assert_eq!(
+        fs::read(ru.join("Fluo.resources.dll")).unwrap(),
+        b"original"
+    );
+    assert_eq!(fs::read(ru.join("custom.txt")).unwrap(), b"keep");
+}
+
+#[cfg(windows)]
+#[test]
+fn installed_switch_handles_locked_file_and_recovers_on_all_users_layout() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let lab = InstalledLab::new();
+    let app = lab.files.dir.path();
+    let local = lab.local.path();
+    let readme = app.join("README.md");
+    let holder = File::options()
+        .read(true)
+        .share_mode(1)
+        .open(&readme)
+        .unwrap();
+    assert!(lab.change("unins001.exe", local, Target::Update).is_err());
+    assert!(app.join(PENDING).is_file());
+    assert!(!app.join("Fluo.exe").exists());
+    drop(holder);
+    // Retry to completion, then roll back cleanly.
+    lab.change("unins001.exe", local, Target::Update).unwrap();
+    lab.files.update.verify(app).unwrap();
+    lab.change("unins001.exe", local, Target::Original).unwrap();
+    assert_eq!(fs::read(app.join("Fluo.exe")).unwrap(), b"old Fluo.exe");
+    assert_eq!(fs::read(app.join("unins001.dat")).unwrap(), b"ownership");
+}

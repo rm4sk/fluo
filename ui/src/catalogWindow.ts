@@ -42,7 +42,7 @@ export type CatalogViewport = {
 
 export function catalogWindow(count: number, viewport: CatalogViewport | null) {
   if (count <= 160) return { start: 0, end: count, before: 0, after: 0 };
-  if (!viewport) return { start: 0, end: 64, before: 0, after: 0 };
+  if (!viewport) return { start: 0, end: 24, before: 0, after: 0 };
 
   const { columns, pitch, height, offset } = viewport;
   const rows = Math.ceil(count / columns);

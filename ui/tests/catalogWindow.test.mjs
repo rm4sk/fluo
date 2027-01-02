@@ -44,7 +44,7 @@ const grid = { columns: 5, pitch: 360.25, height: 900, offset: 0 };
 test("First layout stays small before the browser measures cards", () => {
   const page = catalogWindow(5000, null);
   assert.equal(page.start, 0);
-  assert.ok(page.end > 10 && page.end <= 160);
+  assert.ok(page.end > 10 && page.end <= 32);
   assert.equal(page.before, 0);
 });
 

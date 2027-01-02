@@ -5,11 +5,19 @@ use super::{
 };
 use crate::layout::Destination;
 use windows::Win32::{
-    Foundation::{HWND, RECT},
+    Foundation::{HWND, POINT, RECT},
     Graphics::{Dxgi::*, Gdi::*},
     UI::WindowsAndMessaging::*,
 };
 use windows::core::w;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focus {
+    Game,
+    Friendly,
+    OtherMonitor,
+    Lost,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Screen {
@@ -19,6 +27,11 @@ pub struct Screen {
     pub hz: u32,
 }
 impl Screen {
+    pub fn contains(self, x: i32, y: i32) -> bool {
+        (self.x..self.x + self.size.w as i32).contains(&x)
+            && (self.y..self.y + self.size.h as i32).contains(&y)
+    }
+
     pub fn from(window: Window) -> Result<Self> {
         let mut info = MONITORINFOEXW::default();
         info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
@@ -52,26 +65,56 @@ impl Screen {
         })
     }
 
-    pub fn focused(self, window: Window, friendly: &[u32], paused: bool) -> bool {
+    pub fn focus(self, window: Window, friendly: &[u32], paused: bool) -> Focus {
         // SAFETY: foreground inspection is read-only. Focus on another display need
         // not interrupt playback, but only the game itself may resume a paused session.
         unsafe {
             let active = GetForegroundWindow();
             let mut pid = 0;
             GetWindowThreadProcessId(active, Some(&mut pid));
-            if active == window.hwnd() || pid == window.pid {
-                return true;
+            if active == window.hwnd() || (pid != 0 && pid == window.pid) {
+                return Focus::Game;
             }
             if paused {
-                return false;
+                return Focus::Lost;
             }
             if active.is_invalid() || pid == std::process::id() || friendly.contains(&pid) {
-                return true;
+                return Focus::Friendly;
+            }
+            // The desktop window spans all monitors; if clicked while the cursor is
+            // on another display, keep playback visible on the game's monitor.
+            if is_desktop_window(active) {
+                let mut pt = POINT::default();
+                if GetCursorPos(&mut pt).is_ok() && !self.contains(pt.x, pt.y) {
+                    return Focus::OtherMonitor;
+                }
+                return Focus::Lost;
             }
             let mon = MonitorFromWindow(active, MONITOR_DEFAULTTONULL);
-            !mon.is_invalid() && mon != MonitorFromWindow(window.hwnd(), MONITOR_DEFAULTTONEAREST)
+            if !mon.is_invalid()
+                && mon != MonitorFromWindow(window.hwnd(), MONITOR_DEFAULTTONEAREST)
+            {
+                Focus::OtherMonitor
+            } else {
+                Focus::Lost
+            }
         }
     }
+}
+
+fn is_desktop_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW")
+}
+
+unsafe fn is_desktop_window(hwnd: HWND) -> bool {
+    let mut buf = [0u16; 32];
+    // SAFETY: stack-owned fixed buffer; GetClassNameW returns characters written excluding NUL.
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
+    if len == 0 || len >= buf.len() {
+        return false;
+    }
+    let name = String::from_utf16_lossy(&buf[..len]);
+    is_desktop_class(&name)
 }
 
 struct Popup(HWND);
@@ -165,6 +208,24 @@ impl Output {
                 let _ = ShowWindow(self.popup.0, SW_HIDE);
             }
             self.visible = false;
+        }
+    }
+
+    pub fn ensure_topmost(&self) {
+        if self.visible {
+            // SAFETY: thread-owned non-activating popup; keeps the taskbar beneath
+            // the upscaled image when focus is on another display.
+            unsafe {
+                let _ = SetWindowPos(
+                    self.popup.0,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
         }
     }
 
@@ -335,4 +396,26 @@ pub fn dispatch() -> [i32; 2] {
         }
     }
     delta
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn screen_bounds_and_desktop_classes_handle_negative_origins() {
+        let screen = Screen {
+            x: -1920,
+            y: 0,
+            size: Size::new(1920, 1080).unwrap(),
+            hz: 60,
+        };
+        assert!(screen.contains(-1920, 0));
+        assert!(screen.contains(-1, 1079));
+        assert!(!screen.contains(0, 0));
+        assert!(!screen.contains(-1921, 500));
+        assert!(is_desktop_class("Progman"));
+        assert!(is_desktop_class("WorkerW"));
+        assert!(!is_desktop_class("Shell_TrayWnd"));
+    }
 }

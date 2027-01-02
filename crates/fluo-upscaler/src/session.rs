@@ -3,7 +3,7 @@ use crate::{
     gpu::{
         Gpu,
         capture::{Capture, Window},
-        output::{Output, Render, Screen},
+        output::{Focus, Output, Render, Screen},
     },
     layout::Size,
 };
@@ -53,6 +53,7 @@ pub struct Session {
     render: Render,
     paused: bool,
     dirty: bool,
+    last_topmost: Option<Instant>,
     counts: Counters,
 }
 
@@ -87,6 +88,7 @@ impl Session {
             render,
             paused: false,
             dirty: true,
+            last_topmost: None,
             counts: Counters::new(),
         })
     }
@@ -162,11 +164,15 @@ impl Session {
         }
         let minimized = self.window.minimized();
         let screen = Screen::from(self.window)?;
-        let focused =
-            demo || screen.focused(self.window, &self.settings.friendly_pids, self.paused);
-        if minimized || !focused {
+        let focus = if demo {
+            Focus::Game
+        } else {
+            screen.focus(self.window, &self.settings.friendly_pids, self.paused)
+        };
+        if minimized || focus == Focus::Lost {
             if !self.paused {
                 self.paused = true;
+                self.last_topmost = None;
                 self.pointer.release();
                 self.previous = None;
                 self.output.hide();
@@ -184,8 +190,26 @@ impl Session {
         if self.paused {
             self.paused = false;
             self.dirty = true;
+            self.last_topmost = None;
             self.counts = Counters::new();
             events.push(Event::Resumed);
+        }
+        if focus == Focus::OtherMonitor {
+            // Focus is on another display: free any captured pointer so the user
+            // can move freely, and keep the taskbar from covering the output window.
+            self.pointer.release();
+            if self.previous.take().is_some() {
+                self.dirty = true;
+            }
+            if self
+                .last_topmost
+                .is_none_or(|t| t.elapsed() >= Duration::from_millis(350))
+            {
+                self.last_topmost = Some(Instant::now());
+                self.output.ensure_topmost();
+            }
+        } else {
+            self.last_topmost = None;
         }
         if self.capture.poll(gpu)? {
             self.counts.captures += 1;
@@ -206,7 +230,7 @@ impl Session {
             self.dirty = true;
             events.push(self.info());
         }
-        let cursor = if self.settings.cursor_capture {
+        let cursor = if self.settings.cursor_capture && focus != Focus::OtherMonitor {
             self.pointer.update(
                 self.render.geometry(self.window, screen)?,
                 exclusions,
