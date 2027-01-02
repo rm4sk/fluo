@@ -108,6 +108,8 @@ if ($package.Stable) {
     $log=Join-Path $root 'remove.log'
     $p=Start-Process -FilePath $uninstaller -WindowStyle Hidden -PassThru -Wait -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/LOG=""$log"""))
     if ($p.ExitCode) { throw "Uninstall failed. See $log" }
+    $deadline=(Get-Date).AddSeconds(20)
+    while ((Test-Path -LiteralPath $uninstaller) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 150 }
     foreach ($name in $package.Paths + @('unins000.exe','unins000.dat')) {
         if (Test-Path -LiteralPath (Join-Path $target $name)) { throw "Unexpected file after removal: $name" }
     }

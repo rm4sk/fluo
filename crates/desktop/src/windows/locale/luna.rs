@@ -154,9 +154,10 @@ mod tests {
         let lnk = crate::activation::link::save(&folder, &target, &target, "Luna переводчик", 17)
             .unwrap();
         let bytes = fs::read(&lnk).unwrap();
+        let found = find(&[dir.path().join("Programs")], &[], None).unwrap();
         assert_eq!(
-            find(&[dir.path().join("Programs")], &[], None),
-            Some(locale)
+            fs::canonicalize(found).unwrap(),
+            fs::canonicalize(locale).unwrap()
         );
         assert_eq!(fs::read(&lnk).unwrap(), bytes);
     }
