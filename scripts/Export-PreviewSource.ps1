@@ -1,5 +1,5 @@
 #Requires -Version 7.3
-# Export committed Rust preview sources only. No Cargo, pnpm or .NET installation required.
+# Export committed Rust sources only. No Cargo, pnpm or .NET installation required.
 param([string]$OutputDirectory = (Join-Path $PSScriptRoot '..\target\source'))
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
@@ -7,18 +7,23 @@ $out=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Ou
 $prefix=git -C $root rev-parse --show-prefix
 if ($LASTEXITCODE -or $prefix) {throw 'Run the script from a Fluo Git checkout'}
 $revision=git -C $root rev-parse --verify HEAD
-if ($LASTEXITCODE -or !$revision) {throw 'Expected a Git checkout with a committed preview'}
+if ($LASTEXITCODE -or !$revision) {throw 'Expected a Git checkout with a committed build'}
 $manifest=git -C $root show "$($revision):Cargo.toml"
-if ($LASTEXITCODE -or ($manifest -join "`n") -notmatch '(?m)^version\s*=\s*"\d+\.\d+\.\d+-dev\.(\d+)"') {
-    throw 'Expected a committed Rust preview version'
+$manifestText=$manifest -join "`n"
+if ($LASTEXITCODE) { throw 'Expected a committed Cargo.toml' }
+if ($manifestText -match '(?m)^version\s*=\s*"\d+\.\d+\.\d+-dev\.(\d+)"') {
+    $destination=Join-Path $out "Fluo-Rust-Preview-$($Matches[1])-Standalone-Source.zip"
+} elseif ($manifestText -match '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') {
+    $destination=Join-Path $out "Fluo-$($Matches[1])-Standalone-Source.zip"
+} else {
+    throw 'Expected a committed Fluo version'
 }
-$destination=Join-Path $out "Fluo-Rust-Preview-$($Matches[1])-Standalone-Source.zip"
 if (Test-Path -LiteralPath $destination) {throw "Archive already exists at $destination"}
 
 $files=@('Cargo.toml','Cargo.lock','LICENSE','README.md','.gitignore','.gitattributes','build.ps1','build-preview.ps1','package-preview.ps1',
     'docs/licenses/alloc-stdlib.txt','docs/licenses/selectors.txt','docs/licenses/webview2-com.txt','docs/licenses/winapi.txt',
     'docs/RUST-INTEROP.md','docs/RUST-PORT.md','docs/UPSCALER_IPC.md','.github/workflows/rust-preview.yml',
-    'Fluo.Upscaler/THIRD_PARTY.md','installer/FluoPreview.id','installer/FluoPreview.iss','installer/TransitionLab.iss','Fluo.App/Assets/fluo.ico','Fluo.App/Assets/fluo.png',
+    'Fluo.Upscaler/THIRD_PARTY.md','installer/Fluo.iss','installer/Legacy171Cleanup.iss','installer/FluoPreview.id','installer/FluoPreview.iss','installer/TransitionLab.iss','Fluo.App/Assets/fluo.ico','Fluo.App/Assets/fluo.png',
     'Fluo.App/Assets/Fonts/GoogleSans-Regular.ttf','Fluo.App/Assets/Fonts/GoogleSans-Medium.ttf',
     'Fluo.App/Assets/Fonts/GoogleSans-SemiBold.ttf','Fluo.App/Assets/Fonts/GoogleSans-Bold.ttf',
     'Fluo.App/Assets/Fonts/GoogleSans-Italic.ttf','Fluo.App/Assets/Fonts/OFL.txt',

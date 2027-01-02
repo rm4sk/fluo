@@ -85,7 +85,7 @@ impl Stage {
             return Err(BAD_PACKAGE);
         }
         self.verify(self.path())?;
-        let rebuilt = extract(zip, scratch, Some(self))?;
+        let rebuilt = extract(zip, scratch, Some(self), "")?;
         if rebuilt.identity().as_bytes() != target {
             return Err(MISMATCH);
         }

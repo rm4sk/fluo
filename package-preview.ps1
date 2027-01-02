@@ -9,15 +9,22 @@ $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPat
 Push-Location -LiteralPath $PSScriptRoot
 try {
     $metadata = cargo metadata --offline --locked --format-version 1 --filter-platform x86_64-pc-windows-gnu --features 'fluo/custom-protocol'
-    if ($LASTEXITCODE -ne 0) { throw 'Build the preview before packaging it' }
+    if ($LASTEXITCODE -ne 0) { throw 'Build Fluo before packaging it' }
     $graph = $metadata | ConvertFrom-Json -Depth 100
     $app = $graph.packages | Where-Object { !$_.source -and $_.name -eq 'fluo' }
-    if ($app.version -notmatch '^\d+\.\d+\.\d+-dev\.(\d+)$') { throw 'Expected a preview version' }
-    $bundle = Join-Path $output "Fluo-Rust-Preview-$($Matches[1]).zip"
+    $isPreview = $app.version -match '^\d+\.\d+\.\d+-dev\.(\d+)$'
+    $isStable = $app.version -match '^\d+\.\d+\.\d+$'
+    if (!$isPreview -and !$isStable) { throw "Unexpected workspace version $($app.version)" }
+    $bundle = if ($isPreview) {
+        Join-Path $output "Fluo-Rust-Preview-$($Matches[1]).zip"
+    } else {
+        Join-Path $output "Fluo-$($app.version)-portable.zip"
+    }
     if (Test-Path -LiteralPath $bundle) { throw "Archive already exists at $bundle" }
 
     # Never enumerate the build folder. A local launch can leave a private profile there.
     $release = Join-Path $graph.target_directory 'release'
+    $readmeSource = if ($isPreview) { Join-Path $PSScriptRoot 'docs\RUST-PORT.md' } else { Join-Path $PSScriptRoot 'README.md' }
     $files = [ordered]@{
         'Fluo.exe' = Join-Path $release 'fluo.exe'
         'Upscaler/Fluo.Upscaler.exe' = Join-Path $release 'fluo-upscaler.exe'
@@ -25,7 +32,7 @@ try {
         'Upscaler/ANIME4K_LICENSE.txt' = Join-Path $PSScriptRoot 'Fluo.Upscaler\Shaders\ANIME4K_LICENSE.txt'
         'Upscaler/UPSCALER_IPC.md' = Join-Path $PSScriptRoot 'docs\UPSCALER_IPC.md'
         'WebView2Loader.dll' = Join-Path $release 'WebView2Loader.dll'
-        'README.md' = Join-Path $PSScriptRoot 'docs\RUST-PORT.md'
+        'README.md' = $readmeSource
         'LICENSE' = Join-Path $PSScriptRoot 'LICENSE'
     }
     foreach ($path in $files.Values) {
@@ -55,6 +62,7 @@ try {
         if ($package.source) {Add-FluoCrateNotice -Buffer $notices -Package $package}
     }
 
+    $prefix = if ($isStable) { 'Fluo/' } else { '' }
     [void][IO.Directory]::CreateDirectory($output)
     # Create mode rejects an existing path, even if another build just finished.
     $archive = [IO.Compression.ZipFile]::Open($bundle, [IO.Compression.ZipArchiveMode]::Create)
@@ -62,7 +70,7 @@ try {
         # ZIP stores local wall-clock fields. Set them before opening each entry.
         $stamp=[DateTimeOffset]::new(1980,1,1,0,0,0,[TimeSpan]::Zero)
         foreach ($file in $files.GetEnumerator()) {
-            $entry=$archive.CreateEntry($file.Key)
+            $entry=$archive.CreateEntry("$prefix$($file.Key)")
             $entry.LastWriteTime=$stamp
             $inputFile=[IO.File]::OpenRead($file.Value)
             try {
@@ -70,10 +78,18 @@ try {
                 try { $inputFile.CopyTo($destination) } finally { $destination.Dispose() }
             } finally { $inputFile.Dispose() }
         }
-        $entry=$archive.CreateEntry('NOTICES.txt')
+        $entry=$archive.CreateEntry("${prefix}NOTICES.txt")
         $entry.LastWriteTime=$stamp
         $writer = [IO.StreamWriter]::new($entry.Open())
         try { $writer.Write($notices.ToString()) } finally { $writer.Dispose() }
+        if ($isStable) {
+            $marker=$archive.CreateEntry("${prefix}portable.txt")
+            $marker.LastWriteTime=$stamp
+            $markerWriter = [IO.StreamWriter]::new($marker.Open(), [Text.UTF8Encoding]::new($false))
+            try {
+                $markerWriter.Write("Наличие этого файла включает portable-режим: данные хранятся в папке Data рядом с программой.`n")
+            } finally { $markerWriter.Dispose() }
+        }
     } finally {
         $archive.Dispose()
     }

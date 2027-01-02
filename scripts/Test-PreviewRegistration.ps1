@@ -18,7 +18,7 @@ $expected=@{}
 $zip=[IO.Compression.ZipFile]::OpenRead($archivePath)
 try {
     foreach ($name in $package.Paths) {
-        $stream=$zip.GetEntry($name).Open()
+        $stream=$zip.GetEntry("$($package.Prefix)$name").Open()
         try { $expected[$name]=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
         finally { $stream.Dispose() }
     }

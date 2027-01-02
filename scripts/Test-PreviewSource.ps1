@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $tracked=@(git -C $root -c core.quotepath=false ls-tree -r --name-only HEAD)
 if ($LASTEXITCODE -or !$tracked.Count) {throw 'Expected committed sources'}
-$legacy=@($tracked -match '\.(cs|sln|slnx|csproj|xaml|vbproj|fsproj|manifest)$|^(make-patch\.ps1|installer/Fluo(Update)?\.iss)$')
+$legacy=@($tracked -match '\.(cs|sln|slnx|csproj|xaml|vbproj|fsproj|manifest)$|^(make-patch\.ps1|installer/FluoUpdate\.iss)$')
 if ($legacy.Count) {throw "Legacy build files still tracked ($($legacy.Count)), first: $($legacy[0])"}
 $export=Join-Path $PSScriptRoot 'Export-PreviewSource.ps1'
 $temp=[IO.Directory]::CreateTempSubdirectory('FluoSourceTest-')

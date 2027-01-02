@@ -7,14 +7,15 @@ function Get-FluoPreviewFiles {
 function Assert-FluoBinaryMetadata([string]$Name, [string]$Path, [string]$Version) {
     $info=[Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
     $current=$info.ProductVersion -ceq $Version -and $info.FileVersion -ceq $Version
+    $expectedProduct=if ($Version -match '-dev\.\d+$') {'Fluo Preview'} else {'Fluo'}
     $matchesRole=switch -CaseSensitive ($Name) {
-        'Fluo.exe' { $current -and $info.ProductName -ceq 'Fluo Preview' }
+        'Fluo.exe' { $current -and $info.ProductName -ceq $expectedProduct }
         'Upscaler/Fluo.Upscaler.exe' { $current -and $info.OriginalFilename -ceq 'Fluo.Upscaler.exe' }
         'WebView2Loader.dll' { $info.OriginalFilename -ieq 'WebView2Loader.dll' }
         default { $false }
     }
     if (!$matchesRole) {
-        throw "Unexpected binary metadata for $Name in preview $Version"
+        throw "Unexpected binary metadata for $Name in package $Version"
     }
 }
 

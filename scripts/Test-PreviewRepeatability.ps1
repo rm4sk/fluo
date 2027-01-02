@@ -6,10 +6,11 @@ $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $path=(Resolve-Path -LiteralPath $Archive).Path
 $package=& (Join-Path $PSScriptRoot 'Test-PreviewPackage.ps1') -Archive $path
+$prefix=$package.Prefix
 $zip=[IO.Compression.ZipFile]::OpenRead($path)
 try {
     foreach ($name in 'Fluo.exe','Upscaler/Fluo.Upscaler.exe') {
-        $stream=$zip.GetEntry($name).Open()
+        $stream=$zip.GetEntry("$prefix$name").Open()
         $header=[byte[]]::new(4096)
         try { $stream.ReadExactly($header,0,$header.Length) } finally { $stream.Dispose() }
         $pe=[BitConverter]::ToInt32($header,60)
@@ -26,7 +27,8 @@ try {
 } finally { $zip.Dispose() }
 
 $temp=[IO.Directory]::CreateTempSubdirectory('FluoRepeat-')
-$expected=Join-Path $temp.FullName "Fluo-Rust-Preview-$($package.Number).zip"
+$fileName=if ($package.Stable) {"Fluo-$($package.Version)-portable.zip"} else {"Fluo-Rust-Preview-$($package.Number).zip"}
+$expected=Join-Path $temp.FullName $fileName
 try {
     $second=& (Join-Path $root 'package-preview.ps1') -OutputDirectory $temp.FullName
     if ($second.Path -ne $expected -or (Get-FileHash -LiteralPath $path).Hash -ne $second.Hash) {

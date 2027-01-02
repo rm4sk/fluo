@@ -102,13 +102,22 @@ fn copy_exact(mut from: impl Read, mut to: impl Write, size: u64) -> Result<[u8;
 /// failed CRC or mismatched digest leaves no published files.
 pub fn prepare(source: impl Read, size: u64, expected: [u8; 32], scratch: &Path) -> Result<Stage> {
     let zip = verified_zip(source, size, expected, scratch)?;
-    if zip.len() != FILES.len() {
+    let prefix = if zip.len() == FILES.len() {
+        ""
+    } else if zip.len() == FILES.len() + 1 && zip.index_for_name("Fluo/portable.txt").is_some() {
+        "Fluo/"
+    } else {
         return Err(BAD_PACKAGE);
-    }
-    extract(zip, scratch, None)
+    };
+    extract(zip, scratch, None, prefix)
 }
 
-fn extract(mut zip: ZipArchive<File>, scratch: &Path, base: Option<&Stage>) -> Result<Stage> {
+fn extract(
+    mut zip: ZipArchive<File>,
+    scratch: &Path,
+    base: Option<&Stage>,
+    prefix: &str,
+) -> Result<Stage> {
     if zip.has_duplicate_names() {
         return Err(BAD_PACKAGE);
     }
@@ -117,12 +126,36 @@ fn extract(mut zip: ZipArchive<File>, scratch: &Path, base: Option<&Stage>) -> R
     let mut files = Vec::with_capacity(FILES.len());
     let mut remaining = MAX_PACKAGE;
     let mut consumed = 0;
+    if !prefix.is_empty() {
+        if base.is_some() {
+            return Err(BAD_PACKAGE);
+        }
+        let marker = format!("{prefix}portable.txt");
+        let index = zip.index_for_name(&marker).ok_or(BAD_PACKAGE)?;
+        let entry = zip.by_index(index)?;
+        let size = entry.size();
+        if entry.name_raw() != marker.as_bytes()
+            || !entry.is_file()
+            || entry.is_symlink()
+            || !(1..=4096).contains(&size)
+        {
+            return Err(BAD_PACKAGE);
+        }
+        copy_exact(entry, io::sink(), size)?;
+        consumed += 1;
+    }
     for (i, name) in FILES.into_iter().enumerate() {
         let mut out = File::create_new(folder.path().join(name))?;
         let patch = format!("{name}.blocks");
         let delta = base.is_some() && zip.index_for_name(&patch).is_some();
-        let entry_name = if delta { patch.as_str() } else { name };
-        let fp = if let Some(index) = zip.index_for_name(entry_name) {
+        let entry_name = if delta {
+            patch
+        } else if prefix.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{prefix}{name}")
+        };
+        let fp = if let Some(index) = zip.index_for_name(&entry_name) {
             let entry = zip.by_index(index)?;
             let size = entry.size();
             if entry.name_raw() != entry_name.as_bytes()

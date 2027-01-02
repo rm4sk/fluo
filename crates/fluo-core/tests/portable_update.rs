@@ -244,3 +244,27 @@ fn archive_names_cannot_redirect_extraction_or_change_the_profile() {
     }
     assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
 }
+
+#[test]
+fn accepts_stable_fluo_prefixed_portable_zip_without_extracting_marker() {
+    let lab = tempfile::tempdir().unwrap();
+    let dir = lab.path();
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for name in NAMES {
+        writer
+            .start_file(format!("Fluo/{name}"), SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(name.as_bytes()).unwrap();
+    }
+    writer
+        .start_file("Fluo/portable.txt", SimpleFileOptions::default())
+        .unwrap();
+    writer.write_all(b"portable").unwrap();
+    let bytes = writer.finish().unwrap().into_inner();
+    let staged = stage(&bytes, dir).unwrap();
+    staged.verify(staged.path()).unwrap();
+    assert!(!staged.path().join("portable.txt").exists());
+    for name in NAMES {
+        assert_eq!(fs::read(staged.path().join(name)).unwrap(), name.as_bytes());
+    }
+}

@@ -8,10 +8,22 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'PreviewPaths.ps1')
 $root=Split-Path -Parent $PSScriptRoot
 $manifest=Get-Content -LiteralPath (Join-Path $root 'Cargo.toml') -Raw
-if ($manifest -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+-dev\.(\d+))"') {throw 'Expected a development workspace'}
-$version=$Matches[1]
-$number=$Matches[2]
-$expected=@(Get-FluoPreviewFiles)
+$isPreview=$false
+if ($manifest -match '(?m)^version\s*=\s*"(\d+\.\d+\.\d+-dev\.(\d+))"') {
+    $isPreview=$true
+    $version=$Matches[1]
+    $number=$Matches[2]
+} elseif ($manifest -match '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') {
+    $version=$Matches[1]
+    $number=$null
+} else {
+    throw 'Expected a valid Fluo workspace version'
+}
+$prefix=if ($isPreview) {''} else {'Fluo/'}
+$basePaths=@(Get-FluoPreviewFiles)
+$expected=@(foreach ($p in $basePaths) { "$prefix$p" })
+if (!$isPreview) { $expected += 'Fluo/portable.txt' }
+
 $source=(Resolve-Path -LiteralPath $Archive).Path
 $zip=[IO.Compression.ZipFile]::OpenRead($source)
 try {
@@ -26,7 +38,7 @@ try {
     try {
         foreach ($name in 'Fluo.exe','WebView2Loader.dll','Upscaler/Fluo.Upscaler.exe') {
             $file=Join-Path $temp.FullName ([IO.Path]::GetFileName($name))
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry($name),$file)
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$prefix$name"),$file)
             Assert-FluoBinaryPaths -Path $file
             $stream=[IO.File]::OpenRead($file)
             try {
@@ -49,13 +61,14 @@ try {
         }
         $temp.Delete()
     }
-    $required=@{'README.md'="Rust Preview $number ";'NOTICES.txt'="Fluo $version ";'LICENSE'='MIT'}
+    $readmeMarker=if ($isPreview) {"Rust Preview $number "} else {"Fluo $version "}
+    $required=@{'README.md'=$readmeMarker;'NOTICES.txt'="Fluo $version ";'LICENSE'='MIT'}
     foreach ($name in $required.Keys) {
-        $reader=[IO.StreamReader]::new($zip.GetEntry($name).Open())
+        $reader=[IO.StreamReader]::new($zip.GetEntry("$prefix$name").Open())
         try {
             if (!$reader.ReadLine().Contains($required[$name])) {throw "Unexpected version or license in $name"}
             if ($name -eq 'NOTICES.txt') {
-                if ($zip.GetEntry($name).Length -gt 16MB) {throw 'Unexpected notice size'}
+                if ($zip.GetEntry("$prefix$name").Length -gt 16MB) {throw 'Unexpected notice size'}
                 $text=$reader.ReadToEnd()
                 foreach ($id in '@lucide/svelte','@tauri-apps/api','esm-env','svelte','brotli','webview2-com','selectors','tauri-plugin-single-instance','regex-syntax') {
                     if ($text -cnotmatch ('(?m)^'+[regex]::Escape($id)+' \d+\.\d+\.\d+ ')) {throw "Missing notice for $id"}
@@ -84,7 +97,11 @@ try {
     if ($ExtractTo) {
         $folder=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ExtractTo)
         if (Test-Path -LiteralPath $folder) {throw 'Use a new empty extraction path'}
-        [IO.Compression.ZipFileExtensions]::ExtractToDirectory($zip,$folder)
+        [void][IO.Directory]::CreateDirectory($folder)
+        [void][IO.Directory]::CreateDirectory((Join-Path $folder 'Upscaler'))
+        foreach ($name in $basePaths) {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("$prefix$name"),(Join-Path $folder $name))
+        }
     }
-    [pscustomobject]@{Version=$version; Number=$number; Files=$expected.Count; Paths=$expected}
+    [pscustomobject]@{Version=$version; Number=$number; Stable=(!$isPreview); Prefix=$prefix; Files=$basePaths.Count; Paths=$basePaths}
 } finally { $zip.Dispose() }

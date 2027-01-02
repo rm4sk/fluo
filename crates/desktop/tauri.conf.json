@@ -1,6 +1,6 @@
 {
-  "productName": "Fluo Preview",
-  "identifier": "dev.fluo.port.preview",
+  "productName": "Fluo",
+  "identifier": "dev.fluo.app",
   "build": {
     "frontendDist": "../../ui/dist"
   },

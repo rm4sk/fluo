@@ -318,6 +318,18 @@ mod tests {
         assert!(launch_paths(&lab.path().join("Fluo.exe"), || None).is_err());
         assert!(Preview::open_at(lab.path().join("Data"), Layout::Portable).is_err());
         assert!(!lab.path().join("Data").exists());
+        if env!("CARGO_PKG_VERSION_PRE").is_empty() {
+            fs::write(lab.path().join("portable.txt"), b"").unwrap();
+            let status = std::process::Command::new("pwsh")
+                .args(["-NonInteractive", "-NoProfile", "-Command", "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path Data -Target (Resolve-Path -LiteralPath ./outside).Path | Out-Null"])
+                .current_dir(lab.path())
+                .status()
+                .unwrap();
+            assert!(status.success());
+            assert!(launch_paths(&lab.path().join("Fluo.exe"), || None).is_err());
+            fs::remove_dir(lab.path().join("Data")).unwrap();
+            fs::remove_file(lab.path().join("portable.txt")).unwrap();
+        }
         assert_eq!(fs::read_dir(&target).unwrap().count(), 1);
         assert_eq!(fs::read(target.join("settings.json")).unwrap(), b"private");
         for name in ["PreviewData", "Data.previous"] {

@@ -4,10 +4,11 @@ $ErrorActionPreference='Stop'
 $validator=Join-Path $PSScriptRoot 'Test-PreviewPackage.ps1'
 $package = & $validator -Archive $Archive
 if ($package.Files -ne 9 -or !$package.Version) {throw 'Expected all nine portable files'}
+$prefix=$package.Prefix
 $temp=[IO.Directory]::CreateTempSubdirectory('FluoPackageTest-')
 $copies=[Collections.Generic.List[string]]::new()
 try {
-    foreach ($entry in @('PreviewData/library.db','../settings.json','Data/settings.json','fluo.EXE','Upscaler/evil.dll','Fluo.exe')) {
+    foreach ($entry in @("${prefix}PreviewData/library.db",'../settings.json',"${prefix}Data/settings.json","${prefix}fluo.EXE","${prefix}Upscaler/evil.dll","${prefix}Fluo.exe")) {
         $copy=Join-Path $temp.FullName ((New-Guid).ToString()+'.zip')
         $copies.Add($copy)
         Copy-Item -LiteralPath $Archive -Destination $copy
@@ -23,8 +24,8 @@ try {
         Copy-Item -LiteralPath $Archive -Destination $copy
         $zip=[IO.Compression.ZipFile]::Open($copy,[IO.Compression.ZipArchiveMode]::Update)
         try {
-            $zip.GetEntry($entry).Delete()
-            $writer=[IO.StreamWriter]::new($zip.CreateEntry($entry).Open())
+            $zip.GetEntry("$prefix$entry").Delete()
+            $writer=[IO.StreamWriter]::new($zip.CreateEntry("$prefix$entry").Open())
             try { $writer.Write('Wrong package') } finally { $writer.Dispose() }
         } finally { $zip.Dispose() }
         $rejected=$false
@@ -37,7 +38,7 @@ try {
         Copy-Item -LiteralPath $Archive -Destination $copy
         $zip=[IO.Compression.ZipFile]::Open($copy,[IO.Compression.ZipArchiveMode]::Update)
         try {
-            $entry=$zip.GetEntry('NOTICES.txt')
+            $entry=$zip.GetEntry("${prefix}NOTICES.txt")
             $reader=[IO.StreamReader]::new($entry.Open())
             try { $text=$reader.ReadToEnd() } finally { $reader.Dispose() }
             $bad=switch ($case) {
@@ -47,7 +48,7 @@ try {
             }
             if ($bad -ceq $text) {throw "Notice fixture did not change for $case"}
             $entry.Delete()
-            $writer=[IO.StreamWriter]::new($zip.CreateEntry('NOTICES.txt').Open())
+            $writer=[IO.StreamWriter]::new($zip.CreateEntry("${prefix}NOTICES.txt").Open())
             try { $writer.Write($bad) } finally { $writer.Dispose() }
         } finally { $zip.Dispose() }
         $rejected=$false
@@ -61,7 +62,7 @@ try {
         Copy-Item -LiteralPath $Archive -Destination $copy
         $zip=[IO.Compression.ZipFile]::Open($copy,[IO.Compression.ZipArchiveMode]::Update)
         try {
-            $stream=$zip.GetEntry($entry).Open()
+            $stream=$zip.GetEntry("$prefix$entry").Open()
             try {
                 $stream.Position=$stream.Length
                 $encoding=if($entry -eq 'Fluo.exe'){[Text.Encoding]::UTF8}else{[Text.Encoding]::Unicode}
@@ -83,10 +84,10 @@ try {
             Copy-Item -LiteralPath $Archive -Destination $copy
             $zip=[IO.Compression.ZipFile]::Open($copy,[IO.Compression.ZipArchiveMode]::Update)
             try {
-                $zip.GetEntry($name).Delete()
-                $reader=$zip.GetEntry($replacement).Open()
+                $zip.GetEntry("$prefix$name").Delete()
+                $reader=$zip.GetEntry("$prefix$replacement").Open()
                 try {
-                    $writer=$zip.CreateEntry($name).Open()
+                    $writer=$zip.CreateEntry("$prefix$name").Open()
                     try { $reader.CopyTo($writer) } finally { $writer.Dispose() }
                 } finally { $reader.Dispose() }
             } finally { $zip.Dispose() }
