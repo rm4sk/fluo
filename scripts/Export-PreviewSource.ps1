@@ -22,7 +22,7 @@ if (Test-Path -LiteralPath $destination) {throw "Archive already exists at $dest
 
 $files=@('Cargo.toml','Cargo.lock','LICENSE','README.md','.gitignore','.gitattributes','build.ps1','build-preview.ps1','package-preview.ps1',
     'docs/licenses/alloc-stdlib.txt','docs/licenses/selectors.txt','docs/licenses/webview2-com.txt','docs/licenses/winapi.txt',
-    'docs/RUST-INTEROP.md','docs/RUST-PORT.md','docs/UPSCALER_IPC.md','.github/workflows/rust-preview.yml',
+    'docs/RUST-INTEROP.md','docs/RUST-PORT.md','docs/UPSCALER_IPC.md','.github/workflows/rust-preview.yml','.github/workflows/release.yml',
     'Fluo.Upscaler/THIRD_PARTY.md','installer/Fluo.iss','installer/Legacy171Cleanup.iss','installer/FluoPreview.id','installer/FluoPreview.iss','installer/TransitionLab.iss','Fluo.App/Assets/fluo.ico','Fluo.App/Assets/fluo.png',
     'Fluo.App/Assets/Fonts/GoogleSans-Regular.ttf','Fluo.App/Assets/Fonts/GoogleSans-Medium.ttf',
     'Fluo.App/Assets/Fonts/GoogleSans-SemiBold.ttf','Fluo.App/Assets/Fonts/GoogleSans-Bold.ttf',
